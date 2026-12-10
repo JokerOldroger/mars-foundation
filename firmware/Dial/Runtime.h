@@ -51,10 +51,27 @@ void radioTick(){
 void usbTick(){
     while(Serial.available()){
         char c=Serial.read();
-        if(c!='\n'){if(serialLine.length()<2048)serialLine+=c;continue;}
-        JsonDocument cmd;auto error=deserializeJson(cmd,serialLine);serialLine="";if(error)continue;
+        static bool overflow=false;
+        if(c!='\n'){
+            if(serialLine.length()<8192)serialLine+=c;else overflow=true;
+            continue;
+        }
+        String line=std::move(serialLine);serialLine="";
+        if(overflow){overflow=false;continue;}
+        JsonDocument cmd;if(deserializeJson(cmd,line))continue;
         String op=cmd["op"]|"";
-        if(op=="hello")Serial.printf("{\"device\":\"Dial\",\"fw\":\"0.1.0\",\"proto\":1,\"mac\":\"%s\"}\n",mac.c_str());
+        if(op=="hello")Serial.printf("{\"device\":\"Dial\",\"fw\":\"%s\",\"proto\":1,\"usb_control\":1,\"paired\":%d,\"mac\":\"%s\"}\n",dialVersion,key.length()?1:0,mac.c_str());
+        if(op=="usb-open" && key.length()){
+            if(!usbControl && (auth || WiFi.status()==WL_CONNECTED))ws.disconnect();
+            hostEvent(WStype_DISCONNECTED,nullptr,0);
+            usbControl=true;hostEvent(WStype_CONNECTED,nullptr,0);
+        }
+        if(usbControl && op=="usb-close"){usbControl=false;hostEvent(WStype_DISCONNECTED,nullptr,0);}
+        if(usbControl && cmd["session"].is<const char*>())
+            hostEvent(WStype_TEXT,(uint8_t*)line.c_str(),line.length());
+        if(op=="setup-usb" && strlen(cmd["key"]|"")==64 && strlen(cmd["radio"]|"")==32){
+            pending.set(cmd);pendingAt=millis();dirty=true;
+        }
         if(op=="scan"){JsonDocument res;auto a=res["ssids"].to<JsonArray>();int n=WiFi.scanNetworks(false,true);for(int i=0;i<n;i++)a.add(WiFi.SSID(i));WiFi.scanDelete();serializeJson(res,Serial);Serial.println();}
         if(op=="peer-update" && key.length() && key==cmd["key"].as<String>()){
             uint8_t newPeer[6],newKey[16];
@@ -68,6 +85,13 @@ void usbTick(){
     if(pendingAt && millis()-pendingAt>30000){pending.clear();pendingAt=0;dirty=true;}
 }
 void savePair(){
+    if(pending["op"]=="setup-usb"){
+        JsonDocument pair;if(key==pending["key"].as<String>())deserializeJson(pair,prefs.getString("pair","{}"));
+        key=pending["key"].as<String>();pair["key"]=key;
+        pair["radio"]=pending["radio"];pair["peer"]=pending["peer"];
+        String text;serializeJson(pair,text);prefs.putString("pair",text);
+        pending.clear();pendingAt=0;dirty=true;Serial.println("{\"status\":\"usb-paired\"}");return;
+    }
     String text;serializeJson(pending,text);
     prefs.putString("pair",text);Serial.println("{\"status\":\"saved\"}");Serial.flush();delay(100);ESP.restart();
 }
@@ -121,7 +145,7 @@ void setup(){
         esp_now_peer_info_t p{};memcpy(p.peer_addr,peer,6);memcpy(p.lmk,radioKey,16);p.encrypt=true;
         radioReady=esp_now_add_peer(&p)==ESP_OK;esp_now_register_recv_cb(radioReceive);
     }
-    if(key.length()){
+    if(key.length() && strlen(pair["ssid"]|"") && strlen(pair["host"]|"")){
         WiFi.onEvent([](WiFiEvent_t event,WiFiEventInfo_t info){
             if(event==ARDUINO_EVENT_WIFI_STA_GOT_IP)Serial.println("{\"status\":\"joined\"}");
             if(event==ARDUINO_EVENT_WIFI_STA_DISCONNECTED){
@@ -136,8 +160,11 @@ void setup(){
 }
 void loop(){
     uint32_t now=millis();M5Dial.update();usbTick();
-    if(key.length() && WiFi.status()==WL_CONNECTED)ws.loop();
-    if(auth && (WiFi.status()!=WL_CONNECTED||millis()-receivedAt>3500)){ws.disconnect();networkEvent(WStype_DISCONNECTED,nullptr,0);}
+    if(!usbControl && key.length() && WiFi.status()==WL_CONNECTED)ws.loop();
+    if((auth||usbControl) && ((!usbControl && WiFi.status()!=WL_CONNECTED)||millis()-receivedAt>3500)){
+        if(!usbControl)ws.disconnect();
+        usbControl=false;networkEvent(WStype_DISCONNECTED,nullptr,0);
+    }
     radioTick();inputs();
     static uint32_t sampleAt=0,saveAt=0,drawAt=0;
     if(now-sampleAt>=15){
@@ -152,7 +179,7 @@ void loop(){
     if(saveAt&&now-saveAt>1500){prefs.putInt("speed",speed);prefs.putInt("light",brightness);saveAt=0;}
     if(online && now-lastTelemetry>=350){
         lastTelemetry=now;JsonDocument j;j["op"]="beat";j["radio"]=lastRadio?1:0;j["joy"]=lastRadio?radio.joystick:0;j["jfw"]=radio.version;j["dfw"]=radio.firmware;
-        j["mv"]=rawMv;j["low"]=lowMv;j["high"]=highMv;j["raw"]=fader.position;j["taken"]=fader.taken?1:0;j["target"]=fader.target;j["keys"]=keys;j["fw"]="0.1.0";sendFrame(j);
+        j["mv"]=rawMv;j["low"]=lowMv;j["high"]=highMv;j["raw"]=fader.position;j["taken"]=fader.taken?1:0;j["target"]=fader.target;j["keys"]=keys;j["fw"]=dialVersion;sendFrame(j);
     }
     if(running){uint32_t elapsed=now-timerAt;timerAt=now;timerLeft=elapsed>=timerLeft?0:timerLeft-elapsed;if(!timerLeft)running=false;dirty=true;}
     if(dirty && now-drawAt>45){drawAt=now;draw();}delay(2);

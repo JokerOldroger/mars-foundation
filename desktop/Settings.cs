@@ -12,6 +12,7 @@ public sealed class Settings
     public string RadioKey {get; set;} = Convert.ToHexString(RandomNumberGenerator.GetBytes(16));
     public string DialMac {get; set;} = "";
     public string DualMac {get; set;} = "";
+    public string UsbPort {get; set;} = "";
     public string Host {get; set;} = "";
     public string Widget {get; set;} = "Timer";
     public string Location {get; set;} = "";

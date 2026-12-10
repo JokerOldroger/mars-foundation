@@ -31,23 +31,31 @@ public static class Dialogs
             throw new TimeoutException("USB response timed out");
         });
     }
-    public static async Task Setup(Settings cfg,Action<string> status,Func<bool> wireless){
+    internal static string? PickPort(){
         var ports=PortDiscovery.EspressifPorts();bool detected=ports.Length>0;
         if(!detected)ports=SerialPort.GetPortNames().Order().ToArray();
-        int i=detected && ports.Length==1?0:Pick("Choose USB port to identify",ports);if(i<0)return;
-        using var port=new SerialPort(ports[i],115200){ReadTimeout=250,WriteTimeout=1000,NewLine="\n"};
+        if(ports.Length==0)throw new IOException("No serial ports. Connect Dial with a USB data cable.");
+        int i=detected && ports.Length==1?0:Pick("Choose USB port to identify",ports);
+        return i<0?null:ports[i];
+    }
+    public static async Task Setup(Settings cfg,Action<string> status,Func<bool> wireless){
+        string? name=PickPort();if(name==null)return;
+        using var port=new SerialPort(name,115200){ReadTimeout=250,WriteTimeout=1000,NewLine="\n"};
         port.Open();
         void Send(object o)=>port.WriteLine(JsonSerializer.Serialize(o));
         Send(new {op="hello"});var hello=await Next(port,j=>j.ContainsKey("device"),3500);
         var model=hello.S("device");var mac=hello.S("mac");
         if(hello.I("proto")!=1 || mac.Length!=12)throw new IOException("Incompatible device or protocol");
-        status("USB identified: "+model+" "+hello.S("fw")+" · "+ports[i]);
+        status("USB identified: "+model+" "+hello.S("fw")+" · "+name);
         if(model=="DualKey"){
             if(cfg.DialMac=="")throw new IOException("Set up Dial first");
             Send(new {op="pair",peer=cfg.DialMac,radio=cfg.RadioKey});await Next(port,j=>j.S("status")=="saved",3000);
             cfg.DualMac=mac;cfg.Save();status("DualKey paired. Update Dial by USB to install its peer address.");return;
         }
         if(model!="Dial")throw new IOException("Unknown board");
+        bool newDevice=cfg.DialMac!="" && mac!=cfg.DialMac;
+        var hostKey=newDevice?Convert.ToHexString(System.Security.Cryptography.RandomNumberGenerator.GetBytes(32)):cfg.Key;
+        var radioKey=newDevice?Convert.ToHexString(System.Security.Cryptography.RandomNumberGenerator.GetBytes(16)):cfg.RadioKey;
         if(cfg.DialMac==mac && cfg.DualMac!=""){
             int task=Pick("Dial USB setup",["Update DualKey pairing","Set up Wi-Fi"]);
             if(task<0)return;
@@ -65,9 +73,6 @@ public static class Dialogs
         var pass=Prompt("Wi-Fi password","",true);if(pass==null)return;
         var addresses=Dns.GetHostAddresses(Dns.GetHostName()).Where(a=>a.AddressFamily==AddressFamily.InterNetwork&&!IPAddress.IsLoopback(a)).Select(a=>a.ToString()).ToArray();
         var host=Prompt("PC LAN address",cfg.Host!=""?cfg.Host:addresses.FirstOrDefault()??"");if(string.IsNullOrWhiteSpace(host))return;
-        bool newDevice=cfg.DialMac!="" && mac!=cfg.DialMac;
-        var hostKey=newDevice?Convert.ToHexString(System.Security.Cryptography.RandomNumberGenerator.GetBytes(32)):cfg.Key;
-        var radioKey=newDevice?Convert.ToHexString(System.Security.Cryptography.RandomNumberGenerator.GetBytes(16)):cfg.RadioKey;
         Send(new {op="setup",ssid,pass,host,key=hostKey,peer=newDevice?"":cfg.DualMac,radio=radioKey});
         status("Confirm binding on Dial touchscreen");
         await Next(port,j=>j.S("status")=="saved",35000);cfg.Host=host;cfg.DialMac=mac;cfg.Key=hostKey;cfg.RadioKey=radioKey;if(newDevice)cfg.DualMac="";cfg.Save();

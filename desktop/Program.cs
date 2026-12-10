@@ -24,7 +24,44 @@ public sealed class ConsoleWindow:Form
     readonly Label status=new(){Dock=DockStyle.Bottom,Height=44,Padding=new(12,4,8,4)};
     readonly List<string> logs=[];
     readonly Dictionary<string,Label> live=[];
-    bool online,exit;
+    bool online,exit,switching,wifiStarted;
+    CancellationTokenSource? usbStop;
+    Task usbTask=Task.CompletedTask;
+    async Task ChangeConnection(string port,bool remember){
+        if(switching)return;
+        switching=true;
+        try{
+            if(usbStop!=null){
+                usbStop.Cancel();await usbTask;usbStop.Dispose();usbStop=null;
+            }
+            if(wifiStarted){await link.Stop();wifiStarted=false;}
+            cfg.UsbPort=port;if(remember)cfg.Save();
+            if(port==""){
+                await link.Start();wifiStarted=true;Note("Wi-Fi mode · listening on LAN port 8765");
+            }else{
+                var stop=new CancellationTokenSource();usbStop=stop;
+                Note("Connecting by USB · "+port);
+                usbTask=Task.Run(async ()=>{
+                    try{
+                        string lastError="";
+                        while(!stop.IsCancellationRequested){
+                            try{
+                                if(System.IO.Ports.SerialPort.GetPortNames().Contains(port,StringComparer.OrdinalIgnoreCase))
+                                    await UsbConnection.Run(port,cfg,link,s=>BeginInvoke(()=>Note(s)),stop.Token);
+                            }catch(Exception e) when(!stop.IsCancellationRequested){
+                                if(lastError!=e.Message){lastError=e.Message;BeginInvoke(()=>Note("USB: "+e.Message));}
+                                if(e is InvalidDataException)break;
+                            }
+                            await Task.Delay(1200,stop.Token);
+                        }
+                    }
+                    catch(OperationCanceledException) when(stop.IsCancellationRequested){}
+                    catch(Exception e){if(!stop.IsCancellationRequested&&!IsDisposed)BeginInvoke(()=>Note("USB: "+e.Message));}
+                });
+            }
+            RefreshLive();
+        }catch(Exception e){Note(e.Message);}finally{switching=false;}
+    }
     public ConsoleWindow(Settings settings,bool startHost=true){
         cfg=settings;review=new(cfg);engine=new(cfg,review);link=new(cfg);
         Text="Dial Console";Size=new(900,660);MinimumSize=new(760,550);Font=new("Segoe UI",10);BackColor=Color.White;
@@ -40,9 +77,9 @@ public sealed class ConsoleWindow:Form
         link.Connected=b=>Invoke(()=>{online=b;if(!b)engine.Release();RefreshLive();});
         link.Handle=p=>(Task<System.Text.Json.Nodes.JsonObject>)Invoke(()=>Task.FromResult(engine.Process(p)))!;
         Shown+=async (_,_)=>{if(!startHost)return;try{cfg.Save();if(cfg.Report!=""&&File.Exists(cfg.Report)){try{review.Import(cfg.Report,cfg.Manuscript);}catch(Exception e){Note("Review import: "+e.Message);}}
-            await link.Start();await engine.SelectRepo(0);Note("Listening on LAN port 8765");}catch(Exception e){Note(e.Message);}};
+            await ChangeConnection(cfg.UsbPort,false);await engine.SelectRepo(0);}catch(Exception e){Note(e.Message);}};
         var timer=new System.Windows.Forms.Timer{Interval=300};timer.Tick+=(_,_)=>RefreshLive();timer.Start();
-        FormClosed+=(_,_)=>{timer.Dispose();tray.Dispose();};
+        FormClosed+=(_,_)=>{usbStop?.Cancel();timer.Dispose();tray.Dispose();};
         ShowPage("Devices");
     }
     static Button Button(string title,Action click,int width=190){
@@ -79,7 +116,7 @@ public sealed class ConsoleWindow:Form
     }
     void RefreshLive(){
         foreach(var (id,label) in live)label.Text=id switch{
-            "dial"=>online?"Connected via Wi-Fi · "+engine.DialVersion:"Offline",
+            "dial"=>online?"Connected via "+(cfg.UsbPort==""?"Wi-Fi":"USB "+cfg.UsbPort)+" · "+engine.DialVersion:(cfg.UsbPort==""?"Offline · Wi-Fi":"Offline · USB "+cfg.UsbPort),
             "dual"=>online?engine.Radio:"No current heartbeat","joy"=>online?engine.Joystick:"No current report",
             "fader"=>cfg.FaderChecked==""?"Calibration unverified":"Manually checked "+cfg.FaderChecked,
             "hex"=>cfg.HexChecked==""?"Mapping unverified":"Manually checked "+cfg.HexChecked,
@@ -92,7 +129,9 @@ public sealed class ConsoleWindow:Form
         switch(name){
             case "Devices":
                 DialCard();Row("dual","Chain DualKey");Row("joy","Chain Joystick");Row("fader","Unit Fader");Row("hex","Unit HEX");
-                Add("Set up Wi-Fi / pair accessory",async ()=>{try{await Dialogs.Setup(cfg,Note,()=>online);}catch(Exception e){Note(e.Message);}});
+                Add("Connect via USB",async ()=>{try{string? p=Dialogs.PickPort();if(p!=null)await ChangeConnection(p,true);}catch(Exception e){Note(e.Message);}});
+                Add("Use Wi-Fi",async ()=>await ChangeConnection("",true));
+                Add("Set up Wi-Fi / pair accessory",async ()=>{try{if(switching)return;if(cfg.UsbPort!=""||!wifiStarted)await ChangeConnection("",true);await Dialogs.Setup(cfg,Note,()=>online);}catch(Exception e){Note(e.Message);}});
                 break;
             case "Test inputs":
                 Row("test","Live inputs");Add("Capture slider minimum",()=>engine.PendingCalibration="low");Add("Capture slider maximum",()=>engine.PendingCalibration="high");
@@ -114,15 +153,19 @@ public sealed class ConsoleWindow:Form
                     file.Filter="Word manuscript|*.docx";file.FileName="";if(file.ShowDialog()!=DialogResult.OK)return;review.Import(report,file.FileName);Note(review.Status);});
                 Add("Locate current passage",()=>Note(review.Navigate(0)));break;
             case "Firmware":
-                page.Controls.Add(new Label{AutoSize=true,Text=$"Protocol 1 · Config {cfg.ConfigVersion} · Target firmware 0.1.0\nDial: {(online?engine.DialVersion:"Unknown")}   DualKey: {engine.Radio}\nUpgrade Dial first, then DualKey; both require protocol 1."});
+                page.Controls.Add(new Label{AutoSize=true,Text=$"Protocol 1 · Config {cfg.ConfigVersion} · Targets: Dial 0.2.0 · DualKey 0.1.0\nDial: {(online?engine.DialVersion:"Unknown")}   DualKey: {engine.Radio}\nUpgrade Dial first, then DualKey; both require protocol 1."});
                                 foreach(string device in new[]{"Dial","DualKey","Joystick","Fader","HEX"}){
                     Add(device+" · HW "+cfg.HardwareRevisions.GetValueOrDefault(device,"unregistered"),()=>{
                         var revision=Dialogs.Prompt("Hardware revision from board label",cfg.HardwareRevisions.GetValueOrDefault(device,""));
                         if(revision!=null){cfg.HardwareRevisions[device]=revision;cfg.Save();ShowPage(name);}
                     });
                 }
-                foreach(var model in new[]{"Dial","DualKey"})Add("Flash "+model+"…",()=>{using var pick=new OpenFileDialog{Filter="Flash kit|Flash-Dial.ps1"};if(pick.ShowDialog()!=DialogResult.OK)return;
-                    var p=new ProcessStartInfo("powershell.exe"){UseShellExecute=true};foreach(var s in new[]{"-NoProfile","-NoExit","-File",pick.FileName,"-Device",model})p.ArgumentList.Add(s);Process.Start(p);});break;
+                foreach(var model in new[]{"Dial","DualKey"})Add("Flash "+model+"…",async ()=>{try{using var pick=new OpenFileDialog{Filter="Flash kit|Flash-Dial.ps1"};if(pick.ShowDialog()!=DialogResult.OK)return;
+                    var p=new ProcessStartInfo("powershell.exe"){UseShellExecute=true};foreach(var s in new[]{"-NoProfile","-NoExit","-File",pick.FileName,"-Device",model})p.ArgumentList.Add(s);var previous=cfg.UsbPort;
+                    if(previous!="")await ChangeConnection("",false);
+                    try{using var flashing=Process.Start(p);if(flashing!=null)await flashing.WaitForExitAsync();}
+                    finally{if(previous!="")await ChangeConnection(previous,false);}
+                }catch(Exception e){Note(e.Message);}});break;
             case "Shortcuts":page.Controls.Add(new Label{AutoSize=true,Text="Home    Rotate to browse · Left to enter · Right to mute\nPaint    Turn for color · Left to paint · Right to undo\nPointer    Left to drag · Right to click · Turn to scroll\nGit    Left to fetch · Right to push · Turn to select repository\nReview    Turn to browse · Left for source · Right to mark reviewed\nHold Right for one second to return home."});break;
             default:page.Controls.Add(new TextBox{Multiline=true,ReadOnly=true,Width=500,Height=300,ScrollBars=ScrollBars.Vertical,Lines=logs.ToArray()});break;
         }

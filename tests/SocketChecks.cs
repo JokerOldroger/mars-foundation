@@ -43,6 +43,18 @@ public static class SocketChecks
             var (first,id)=await Connect();
             using(first){
                 await Send(first,Packet(id,1,"ready"));await Read(first);
+                // A simultaneous USB handshake cannot acquire the control session.
+                var inbound=new Queue<JsonObject>();
+                inbound.Enqueue(new JsonObject{["mac"]=cfg.DialMac,["proto"]=1,["nonce"]="FEDCBA9876543210"});
+                async Task ContestUsb(){
+                    await link.Session(_=>Task.FromResult(inbound.Dequeue()),(bytes,_)=>{
+                        var challenge=JsonNode.Parse(bytes)!.AsObject();
+                        inbound.Enqueue(JsonSerializer.SerializeToNode(Packet(challenge.S("session"),1,"ready"))!.AsObject());
+                        return Task.CompletedTask;
+                    },ct.Token);
+                }
+                try{await ContestUsb();throw new Exception("Concurrent USB session admitted");}
+                catch(IOException e) when(e.Message=="Session unavailable"){}
                 await Send(first,Packet(id,2,"down"));await Read(first);
                 await Send(first,Packet(id,3,"push"));await Read(first);
                 await Send(first,Packet(id,3,"push"));await ExpectClose(first);
@@ -50,6 +62,20 @@ public static class SocketChecks
             var (second,id2)=await Connect();
             using(second){await Send(second,Packet(id,3,"push"));await ExpectClose(second);}
             if(id==id2 || pushed!=1 || released!=1 || down)throw new Exception("Session/drag invariants failed");
+            var serial=new Queue<JsonObject>();
+            serial.Enqueue(new JsonObject{["mac"]=cfg.DialMac,["proto"]=1,["nonce"]="FEDCBA9876543210"});
+            int replies=0;
+            using var unplug=new CancellationTokenSource(TimeSpan.FromSeconds(2));
+            await link.Session(_=>Task.FromResult(serial.Dequeue()),(data,_)=>{
+                var response=JsonNode.Parse(data)!.AsObject();
+                string sid=response.S("session");
+                if(response.S("tag")!=Link.Sign(cfg.Key,"S",sid,replies,response.S("body")))throw new Exception("USB signature");
+                if(replies<2)serial.Enqueue(JsonSerializer.SerializeToNode(Packet(sid,replies+1,replies==0?"ready":"down"))!.AsObject());
+                else unplug.Cancel();
+                replies++;return Task.CompletedTask;
+            },unplug.Token);
+            if(down||released!=2||replies!=3||pushed!=1)throw new Exception("USB disconnect did not release drag");
+            Console.WriteLine("PASS USB signed round trips, exclusive transport ownership, USB drag release");
             Console.WriteLine("PASS authenticated loopback, duplicate push executed once, previous session rejected, drag released");
         }finally{await link.Stop();}
     }

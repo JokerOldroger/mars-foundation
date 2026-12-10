@@ -2,6 +2,8 @@
 
 用 M5Stack Dial v1.1、Chain DualKey、Chain Joystick、Unit Fader 和 Unit HEX 控制 Windows。Windows 客户端为英文 WinForms 托盘程序。Dial 首页显示计时、天气或行情；推子默认控制电脑音量。设备可离线绘画。
 
+桌面端支持两种日常连接。Devices → **Connect via USB** 使用数据线传输输入、心跳与状态；首次配对在 Dial 屏幕确认，电脑会记住端口。Devices → **Use Wi-Fi** 切回已配置的无线网络。首次使用手机热点时选择 2.4 GHz，电脑和 Dial 接入同一个可互访的局域网，再用 **Set up Wi-Fi / pair accessory** 设置电脑的局域网地址。USB 控制需要支持 `usb_control` 的 Dial 固件。旧版可继续用 Wi-Fi。
+
 ## 开始使用
 
 1. 从同一次成功的 [Build and test Dial Console](https://github.com/JokerOldroger/mars-foundation/actions/workflows/build.yml) 下载 `Dial-Console-win-x64`。解压后运行 `DialConsole.exe`。需要 x64 .NET 10 Windows Desktop Runtime 和 x64 ASP.NET Core 10 Runtime。运行 Git 操作还需本机 Git，文稿定位需要已激活的桌面版 Microsoft Word。

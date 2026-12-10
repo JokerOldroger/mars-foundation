@@ -37,7 +37,7 @@ def make(device, source, output, boot_app=None):
     for seg in segments:
         if seg["address"] < nvs["address"]+nvs["size"] and seg["address"]+seg["size"] > nvs["address"]:
             raise ValueError("Image overlaps NVS")
-    manifest={"device":device,"chip":"esp32s3","version":"0.1.0","protocol":1,"sizeMB":8,"partitions":partitions,"segments":segments,"applicationBytes":(source/app_name).stat().st_size}
+    manifest={"device":device,"chip":"esp32s3","version":"0.2.0" if device=="Dial" else "0.1.0","protocol":1,"sizeMB":8,"partitions":partitions,"segments":segments,"applicationBytes":(source/app_name).stat().st_size}
     (target/"manifest.json").write_text(json.dumps(manifest,indent=2))
     print(device, manifest["applicationBytes"], "application bytes")
 
