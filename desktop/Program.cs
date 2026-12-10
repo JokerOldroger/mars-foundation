@@ -46,23 +46,30 @@ public sealed class ConsoleWindow:Form
         ShowPage("Devices");
     }
     static Button Button(string title,Action click,int width=190){
-        var b=new Button{Text=title,Width=width,Height=37,FlatStyle=FlatStyle.Flat,BackColor=Color.White};
+        var b=new Button{Text=title,UseMnemonic=false,Width=width,Height=37,FlatStyle=FlatStyle.Flat,BackColor=Color.White};
         b.FlatAppearance.BorderColor=Color.FromArgb(205,216,228);b.Click+=(_,_)=>{try{click();}catch(Exception e){MessageBox.Show(e.Message,"Dial Console");}};return b;
     }
     void Note(string s){status.Text=s;logs.Add(DateTime.Now.ToString("T")+"  "+s);if(logs.Count>200)logs.RemoveAt(0);}
     void Heading(string text)=>page.Controls.Add(new Label{Text=text,Font=new("Segoe UI",22,FontStyle.Bold),AutoSize=true,Margin=new(0,0,0,18)});
     void Add(string name,Action action)=>page.Controls.Add(Button(name,action,270));
+    private static PictureBox Thumbnail(string key,Rectangle bounds){
+        string path=Path.Combine(AppContext.BaseDirectory,"assets",key+".png");
+        using var source=new Bitmap(path);
+        var bitmap=new Bitmap(source);
+        var box=new PictureBox{Bounds=bounds,Image=bitmap,SizeMode=PictureBoxSizeMode.Zoom};
+        box.Disposed+=(_,_)=>bitmap.Dispose();
+        return box;
+    }
     void Row(string key,string name){
         var row=new FlowLayoutPanel{Width=525,Height=60,FlowDirection=FlowDirection.LeftToRight,WrapContents=false};
-        string path=Path.Combine(AppContext.BaseDirectory,"assets",key+".png");
-        if(File.Exists(path))row.Controls.Add(new PictureBox{ImageLocation=path,Size=new(66,48),SizeMode=PictureBoxSizeMode.Zoom});
+        row.Controls.Add(Thumbnail(key,new Rectangle(0,0,66,48)));
         row.Controls.Add(new Label{Text=name,Width=160,Height=45,TextAlign=ContentAlignment.MiddleLeft,Font=new("Segoe UI",11,FontStyle.Bold)});
         var label=new Label{Width=260,Height=45,TextAlign=ContentAlignment.MiddleLeft};row.Controls.Add(label);live[key]=label;page.Controls.Add(row);
     }
     void DialCard(){
         var card=new Panel{Width=520,Height=108,Margin=new(0,0,0,14),BackColor=Color.White};
         card.Paint+=(_,e)=>{using var pen=new Pen(Color.FromArgb(200,214,226));e.Graphics.DrawRectangle(pen,0,0,card.Width-1,card.Height-1);};
-        card.Controls.Add(new PictureBox{ImageLocation=Path.Combine(AppContext.BaseDirectory,"assets","dial.png"),SizeMode=PictureBoxSizeMode.Zoom,Bounds=new(14,19,68,68)});
+        card.Controls.Add(Thumbnail("dial",new Rectangle(14,19,68,68)));
         card.Controls.Add(new Label{Text="M5Stack Dial v1.1",AutoSize=true,Location=new(95,22),Font=new("Segoe UI",15,FontStyle.Bold)});
         var connection=new Label{Location=new(96,62),Width=270,ForeColor=Color.DimGray};
         live["dial"]=connection;card.Controls.Add(connection);
