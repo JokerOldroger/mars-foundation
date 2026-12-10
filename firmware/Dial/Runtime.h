@@ -138,7 +138,13 @@ void setup(){
     lowMv=prefs.getInt("lowMv",0);highMv=prefs.getInt("highMv",3100);
     brightness=prefs.getInt("light",20);speed=prefs.getInt("speed",45);
     hex.begin();strip.begin();hex.clear();hex.show();strip.setBrightness(18);strip.clear();strip.show();
-    WiFi.persistent(false);WiFi.mode(WIFI_STA);WiFi.setSleep(false);mac=WiFi.macAddress();mac.replace(":","");
+    WiFi.persistent(false);WiFi.mode(WIFI_STA);WiFi.setSleep(false);// The STA driver may still be starting during USB-only boot.
+    uint8_t stationMac[6]{};
+    if(esp_read_mac(stationMac,ESP_MAC_WIFI_STA)==ESP_OK){
+        char identity[13];
+        snprintf(identity,sizeof(identity),"%02X%02X%02X%02X%02X%02X",stationMac[0],stationMac[1],stationMac[2],stationMac[3],stationMac[4],stationMac[5]);
+        mac=identity;
+    }
     JsonDocument pair;deserializeJson(pair,prefs.getString("pair","{}"));
     key=pair["key"]|"";radioSession=esp_random();radioQueue=xQueueCreate(16,sizeof(RadioFrame));
     if(esp_now_init()==ESP_OK && decodeHex(pair["peer"]|"",peer,6)&&decodeHex(pair["radio"]|"",radioKey,16)){

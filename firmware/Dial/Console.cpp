@@ -6,6 +6,7 @@
 #include <Adafruit_NeoPixel.h>
 #include <esp_now.h>
 #include <esp_wifi.h>
+#include <esp_mac.h>
 #include <mbedtls/md.h>
 #include "Radio.h"
 #include "Controls.h"

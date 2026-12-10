@@ -39,10 +39,11 @@ internal static class UsbConnection
         Send(new {op="hello"});
         var hi=Wait(port,j=>j.ContainsKey("device"),3500,cancel);
         string mac=hi.S("mac");
-        if(hi.S("device")!="Dial"||hi.I("proto")!=1||mac.Length!=12)throw new InvalidDataException("Selected port is not a compatible Dial.");
+        if(hi.S("device")!="Dial"||hi.I("proto")!=1||mac.Length!=12||mac=="000000000000"||!mac.All(Uri.IsHexDigit))throw new InvalidDataException("Selected port is not a compatible Dial.");
         if(hi.I("usb_control")!=1)throw new InvalidDataException("This Dial firmware supports Wi-Fi setup only. Install dual-mode Dial firmware.");
-        if(cfg.DialMac!="" && mac!=cfg.DialMac)throw new InvalidDataException("This port belongs to a different Dial.");
-        if(cfg.DialMac=="" || hi.I("paired")==0){
+        bool legacyIdentity=cfg.DialMac=="000000000000";
+        if(cfg.DialMac!="" && !legacyIdentity && mac!=cfg.DialMac)throw new InvalidDataException("This port belongs to a different Dial.");
+        if(cfg.DialMac=="" || legacyIdentity || hi.I("paired")==0){
             Send(new {op="setup-usb",key=cfg.Key,radio=cfg.RadioKey,peer=cfg.DualMac});
             log("Tap Dial to confirm USB pairing");
             try{Wait(port,j=>j.S("status")=="usb-paired",35000,cancel);}

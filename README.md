@@ -2,7 +2,7 @@
 
 用 M5Stack Dial v1.1、Chain DualKey、Chain Joystick、Unit Fader 和 Unit HEX 控制 Windows。Windows 客户端为英文 WinForms 托盘程序。Dial 首页显示计时、天气或行情；推子默认控制电脑音量。设备可离线绘画。
 
-桌面端支持两种日常连接。Devices → **Connect via USB** 使用数据线传输输入、心跳与状态；首次配对在 Dial 屏幕确认，电脑会记住端口。Devices → **Use Wi-Fi** 切回已配置的无线网络。首次使用手机热点时选择 2.4 GHz，电脑和 Dial 接入同一个可互访的局域网，再用 **Set up Wi-Fi / pair accessory** 设置电脑的局域网地址。USB 控制需要支持 `usb_control` 的 Dial 固件。旧版可继续用 Wi-Fi。
+桌面端支持两种日常连接。Devices → **Connect via USB** 使用数据线传输输入、心跳与状态；首次配对在 Dial 屏幕确认，电脑会记住端口。Devices → **Use Wi-Fi** 切回已配置的无线网络。首次使用手机热点时选择 2.4 GHz，电脑和 Dial 接入同一个可互访的局域网，再用 **Set up Wi-Fi / pair accessory** 设置电脑的局域网地址。USB 控制需要支持 `usb_control` 的 Dial 固件。旧版可继续用 Wi-Fi。若从 0.1.0 升级后先前绑定的地址为全零，请用数据线重新配对一次；0.2.0 在无线尚未连接时也能读取芯片的 STA 地址。
 
 ## 开始使用
 
