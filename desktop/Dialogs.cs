@@ -1,0 +1,68 @@
+using System.IO.Ports;
+using System.Net;
+using System.Net.Sockets;
+using System.Text.Json;
+using System.Text.Json.Nodes;
+
+namespace DialConsole;
+
+public static class Dialogs
+{
+    public static int Pick(string title,string[] items){
+        using var f=new Form{Text=title,Width=550,Height=310,StartPosition=FormStartPosition.CenterScreen};
+        var list=new ListBox{Dock=DockStyle.Fill};list.Items.AddRange(items);
+        var ok=new Button{Text="Select",Dock=DockStyle.Bottom,DialogResult=DialogResult.OK};
+        f.Controls.Add(list);f.Controls.Add(ok);if(items.Length>0)list.SelectedIndex=0;
+        return f.ShowDialog()==DialogResult.OK?list.SelectedIndex:-1;
+    }
+    public static string? Prompt(string title,string initial="",bool password=false){
+        using var f=new Form{Text=title,Width=480,Height=135,StartPosition=FormStartPosition.CenterScreen};
+        var box=new TextBox{Text=initial,Dock=DockStyle.Top,UseSystemPasswordChar=password};
+        var ok=new Button{Text="Continue",Dock=DockStyle.Bottom,DialogResult=DialogResult.OK};
+        f.Controls.Add(box);f.Controls.Add(ok);f.AcceptButton=ok;return f.ShowDialog()==DialogResult.OK?box.Text:null;
+    }
+    private static async Task<JsonObject> Next(SerialPort port,Func<JsonObject,bool> test,int ms){
+        return await Task.Run(()=>{
+            long end=Environment.TickCount64+ms;
+            while(Environment.TickCount64<end){
+                try{var j=JsonNode.Parse(port.ReadLine())!.AsObject();if(test(j))return j;}
+                catch(TimeoutException){}catch(JsonException){}
+            }
+            throw new TimeoutException("USB response timed out");
+        });
+    }
+    public static async Task Setup(Settings cfg,Action<string> status,Func<bool> wireless){
+        var ports=SerialPort.GetPortNames().Order().ToArray();
+        int i=Pick("Choose USB port",ports);if(i<0)return;
+        using var port=new SerialPort(ports[i],115200){ReadTimeout=250,WriteTimeout=1000,NewLine="\n"};
+        port.Open();
+        void Send(object o)=>port.WriteLine(JsonSerializer.Serialize(o));
+        Send(new {op="hello"});var hello=await Next(port,j=>j.ContainsKey("device"),3500);
+        var model=hello.S("device");var mac=hello.S("mac");
+        if(hello.I("proto")!=1 || mac.Length!=12)throw new IOException("Incompatible device or protocol");
+        status("USB identified: "+model+" "+hello.S("fw")+" · "+ports[i]);
+        if(model=="DualKey"){
+            if(cfg.DialMac=="")throw new IOException("Set up Dial first");
+            Send(new {op="pair",peer=cfg.DialMac,radio=cfg.RadioKey});await Next(port,j=>j.S("status")=="saved",3000);
+            cfg.DualMac=mac;cfg.Save();status("DualKey paired. Update Dial by USB to install its peer address.");return;
+        }
+        if(model!="Dial")throw new IOException("Unknown board");
+        Send(new {op="scan"});var scan=await Next(port,j=>j.ContainsKey("ssids"),18000);
+        var networks=scan["ssids"]!.AsArray().Select(n=>n!.ToString()).Distinct().Append("Enter hidden network…").ToArray();
+        int n=Pick("Choose a network scanned by Dial",networks);if(n<0)return;
+        var ssid=n==networks.Length-1?Prompt("Hidden network SSID"):networks[n];if(string.IsNullOrWhiteSpace(ssid))return;
+        var pass=Prompt("Wi-Fi password","",true);if(pass==null)return;
+        var addresses=Dns.GetHostAddresses(Dns.GetHostName()).Where(a=>a.AddressFamily==AddressFamily.InterNetwork&&!IPAddress.IsLoopback(a)).Select(a=>a.ToString()).ToArray();
+        var host=Prompt("PC LAN address",cfg.Host!=""?cfg.Host:addresses.FirstOrDefault()??"");if(string.IsNullOrWhiteSpace(host))return;
+        Send(new {op="setup",ssid,pass,host,key=cfg.Key,peer=cfg.DualMac,radio=cfg.RadioKey});
+        status("Confirm binding on Dial touchscreen");
+        await Next(port,j=>j.S("status")=="saved",35000);cfg.Host=host;cfg.DialMac=mac;cfg.Save();
+        var joined=await Next(port,j=>j.S("status") is "joined" or "wifi-failed" or "bad-password",30000);
+        if(joined.S("status")!="joined")throw new IOException("Wi-Fi: "+joined.S("status"));
+        status("Joined Wi-Fi. Checking authenticated wireless round trip…");
+        for(int k=0;k<28&&!wireless();k++)await Task.Delay(500);
+        if(!wireless())throw new IOException("PC unreachable or authentication failed. Check Devices diagnostics and Private-network firewall.");
+        status("Wireless verified. Use independent power to test reconnection.");
+    }
+}
+
