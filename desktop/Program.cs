@@ -25,7 +25,7 @@ public sealed class ConsoleWindow:Form
     readonly List<string> logs=[];
     readonly Dictionary<string,Label> live=[];
     bool online,exit;
-    public ConsoleWindow(Settings settings){
+    public ConsoleWindow(Settings settings,bool startHost=true){
         cfg=settings;review=new(cfg);engine=new(cfg,review);link=new(cfg);
         Text="Dial Console";Size=new(900,660);MinimumSize=new(760,550);Font=new("Segoe UI",10);BackColor=Color.White;
         Controls.Add(page);Controls.Add(nav);Controls.Add(status);
@@ -39,7 +39,7 @@ public sealed class ConsoleWindow:Form
         link.Log=s=>BeginInvoke(()=>Note(s));
         link.Connected=b=>Invoke(()=>{online=b;if(!b)engine.Release();RefreshLive();});
         link.Handle=p=>(Task<System.Text.Json.Nodes.JsonObject>)Invoke(()=>Task.FromResult(engine.Process(p)))!;
-        Shown+=async (_,_)=>{try{cfg.Save();if(cfg.Report!=""&&File.Exists(cfg.Report)){try{review.Import(cfg.Report,cfg.Manuscript);}catch(Exception e){Note("Review import: "+e.Message);}}
+        Shown+=async (_,_)=>{if(!startHost)return;try{cfg.Save();if(cfg.Report!=""&&File.Exists(cfg.Report)){try{review.Import(cfg.Report,cfg.Manuscript);}catch(Exception e){Note("Review import: "+e.Message);}}
             await link.Start();await engine.SelectRepo(0);Note("Listening on LAN port 8765");}catch(Exception e){Note(e.Message);}};
         var timer=new System.Windows.Forms.Timer{Interval=300};timer.Tick+=(_,_)=>RefreshLive();timer.Start();
         FormClosed+=(_,_)=>{timer.Dispose();tray.Dispose();};

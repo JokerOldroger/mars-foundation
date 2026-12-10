@@ -18,9 +18,14 @@ internal static class Program
             engine.Process(Frame("down"));engine.Process(Frame("release"));Check(output.Flags.SequenceEqual(new uint[]{2,4,2,4}),"radio loss or mode exit releases drag");
             int count=output.Flags.Count;engine.SetTest(true);engine.Process(Frame("right"));engine.Process(Frame("volume",80));
             Check(output.Flags.Count==count && output.Level==42,"test inputs suppresses desktop effects");
-            using var window=new ConsoleWindow(cfg);
+            using var window=new ConsoleWindow(cfg,false){ShowInTaskbar=false,StartPosition=FormStartPosition.Manual,Location=new Point(-3000,-3000)};
+            window.Show();Application.DoEvents();window.PerformLayout();window.Refresh();
             using var preview=new Bitmap(window.Width,window.Height);
             window.DrawToBitmap(preview,new Rectangle(0,0,preview.Width,preview.Height));
+            int ink=0;
+            for(int y=70;y<450;y+=3)for(int x=215;x<730;x+=3)
+                if(preview.GetPixel(x,y).GetBrightness()<0.6)ink++;
+            Check(ink>100,"device card and rows rendered");
             preview.Save(args[1],System.Drawing.Imaging.ImageFormat.Png);
             return;
         }

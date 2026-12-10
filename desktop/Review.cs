@@ -1,3 +1,4 @@
+using System.Runtime.InteropServices;
 using System.Text.Json;
 
 namespace DialConsole;
@@ -10,10 +11,14 @@ public sealed class Review(Settings cfg,Func<object>? wordFactory=null,bool show
     private dynamic? word,doc;
     private int index;
     private bool located;
+    [DllImport("oleaut32.dll",PreserveSig=true)]
+    private static extern int GetActiveObject(ref Guid clsid,IntPtr reserved,
+        [MarshalAs(UnmanagedType.IUnknown)] out object? instance);
     private static object OpenWord(){
-        try{return Microsoft.VisualBasic.Interaction.GetObject(null,"Word.Application");}
-        catch(System.Runtime.InteropServices.COMException){return Activator.CreateInstance(Type.GetTypeFromProgID("Word.Application")??throw new InvalidOperationException("Desktop Word required"))!;}
-        catch(FileNotFoundException){return Activator.CreateInstance(Type.GetTypeFromProgID("Word.Application")!)!;}
+        Type type=Type.GetTypeFromProgID("Word.Application") ?? throw new InvalidOperationException("Desktop Word required");
+        Guid clsid=type.GUID;
+        if(GetActiveObject(ref clsid,IntPtr.Zero,out var running)>=0 && running!=null)return running;
+        return Activator.CreateInstance(type) ?? throw new InvalidOperationException("Word could not start");
     }
     private dynamic OpenManuscript(){
         foreach(dynamic open in word!.Documents)
