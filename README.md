@@ -47,7 +47,7 @@
 
 ## 构建和测试
 
-完整、可重放的环境命令见 [.github/workflows/build.yml](.github/workflows/build.yml)。Windows 使用 .NET 10 SDK；Dial 使用 Arduino CLI 1.3.1、Arduino-ESP32 3.3.7、M5Dial 1.0.3、M5Unified/M5GFX 0.3.1、ArduinoJson 7.3.2、WebSockets 2.7.2、Adafruit NeoPixel 1.15.6；DualKey 使用 ESP-IDF 5.5.1，见 [组件来源](docs/hardware.md)。
+完整、可重放的环境命令见 [.github/workflows/build.yml](.github/workflows/build.yml)。Windows 构建使用 .NET SDK 10.0.405；Dial 使用 Arduino CLI 1.3.1、Arduino-ESP32 3.3.7、M5Dial 1.0.3、M5Unified/M5GFX 0.3.1、ArduinoJson 7.3.2、WebSockets 2.7.2、Adafruit NeoPixel 1.15.6；DualKey 使用 ESP-IDF 5.5.1，见 [组件来源](docs/hardware.md)。
 
 ```powershell
 dotnet run --project tests/GitTests.csproj
