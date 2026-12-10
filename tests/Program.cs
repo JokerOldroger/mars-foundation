@@ -20,8 +20,10 @@ try{
     await Commit(b,"conflict");var u=await GitService.Inspect(b);
     Check(await GitService.Execute(b,"push",u.Token)=="Remote rejected push","reject divergence");
     Check(await GitService.Execute(b,"fetch",u.Token)=="Fetch complete","fetch");
+    await SocketChecks.Run(root,a);
     await Git(a,"checkout","-b","another");Check(await GitService.Execute(a,"push",t.Token)=="Target changed; preview again","stale preview");
     Check(head==(await GitService.Run(root,"--git-dir=origin.git","rev-parse","main")).Output,"rejected pushes preserved remote");
     await Git(a,"checkout","--detach");Check((await GitService.Inspect(a)).Block=="Detached HEAD","detached");
 }finally{foreach(var f in Directory.GetFiles(root,"*",SearchOption.AllDirectories))File.SetAttributes(f,FileAttributes.Normal);Directory.Delete(root,true);}
+
 

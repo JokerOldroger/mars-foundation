@@ -69,7 +69,10 @@ jobs:
           Set-Content launcher.py "from esptool import _main; _main()"
           pyinstaller --onefile --name esptool --collect-all esptool --collect-all rich_click --distpath dist/kit launcher.py
           if ($LASTEXITCODE) {exit $LASTEXITCODE}
+          & dist/kit/esptool.exe version
+          if ($LASTEXITCODE) {exit $LASTEXITCODE}
           Copy-Item Flash-Dial.ps1 dist/kit
       - uses: actions/upload-artifact@v4
         with: {name: Dial-Console-Flash-Kit, path: dist/kit}
+
 

@@ -28,6 +28,7 @@ uint32_t pendingAt=0,menuAt=0,timerAt=0,timerLeft=1500000,radioSession=0,lastRad
 uint32_t peerBoot=0,peerSeq=0,tx=0,rx=0,receivedAt=0;
 uint8_t peer[6],radioKey[16],keys=0;
 bool radioReady=false,online=false,auth=false,waitRelease=true,dirty=true,menu=false,running=false,speedMode=false,test=false,stroking=false,previousTouch=false;
+int lowMv=0,highMv=3100,rawMv=0;
 int selection=0,color=0,cursor=18,brightness=20,speed=45,volume=-1,heldVolume=-1,walk=-1,encoder=0;
 unsigned long sentVolumeAt=0,widgetSeen=0;
 uint32_t artwork[37]{},history[12][37]{};
@@ -80,7 +81,12 @@ void networkEvent(WStype_t type,uint8_t* payload,size_t len){
     String w=j["widget"]|"Timer";if(w!=widget){widget=w;prefs.putString("widget",widget);}
     widgetValue=j["value"]|"";widgetSeen=millis();
     repo=j["repo"]|"";preview=j["preview"]|"";gitName=j["name"]|"";gitBranch=j["branch"]|"";gitDest=j["dest"]|"";
-    gitMessage=j["git"]|"";reviewMessage=j["review"]|"";test=j["test"]|0;dirty=true;
+    gitMessage=j["git"]|"";reviewMessage=j["review"]|"";bool incomingTest=(j["test"]|0)!=0;
+    if(test!=incomingTest){test=incomingTest;waitRelease=true;rightKey.reset();rearm();}
+    String instruction=j["command"]|"";
+    if(test && instruction=="low"){lowMv=rawMv;prefs.putInt("lowMv",lowMv);rearm();}
+    if(test && instruction=="high" && rawMv>lowMv+100){highMv=rawMv;prefs.putInt("highMv",highMv);rearm();}
+    dirty=true;
 }
 void leds(){
     for(int i=0;i<37;i++){
@@ -99,7 +105,7 @@ void preset(bool flower){
 }
 void draw(){
     screen.fillScreen(0x0023);screen.setTextDatum(middle_center);screen.setTextColor(TFT_WHITE);screen.setFont(&fonts::Font2);
-    if(pendingAt){screen.drawString("Pair with this PC?",120,77);screen.drawString(pending["host"]|"",120,108);screen.drawString("Tap to confirm",120,160);}
+    if(pendingAt){screen.drawString(prefs.isKey("pair")?"Replace PC settings?":"Pair with this PC?",120,77);screen.drawString(pending["host"]|"",120,108);screen.drawString("Tap to confirm",120,160);}
     else if(page==HOME){
         bool timer=widget=="Timer";
         screen.drawCircle(120,64,17,TFT_CYAN);screen.drawLine(120,64,120,53,TFT_CYAN);screen.drawLine(120,64,128,68,TFT_CYAN);
@@ -127,4 +133,5 @@ void draw(){
 }
 
 #include "Runtime.h"
+
 

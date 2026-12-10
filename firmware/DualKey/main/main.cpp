@@ -1,3 +1,4 @@
+#include <initializer_list>
 #include <cstdio>
 #include <cstdlib>
 #include <cstring>
@@ -46,7 +47,7 @@ static void usb() {
 extern "C" void app_main(){
     ESP_ERROR_CHECK(nvs_flash_init()); ESP_ERROR_CHECK(nvs_open("console",NVS_READWRITE,&nv));
     ESP_ERROR_CHECK(esp_netif_init()); ESP_ERROR_CHECK(esp_event_loop_create_default());
-    auto init=WIFI_INIT_CONFIG_DEFAULT(); ESP_ERROR_CHECK(esp_wifi_init(&init));
+    wifi_init_config_t init=WIFI_INIT_CONFIG_DEFAULT(); ESP_ERROR_CHECK(esp_wifi_init(&init));
     ESP_ERROR_CHECK(esp_wifi_set_mode(WIFI_MODE_STA)); ESP_ERROR_CHECK(esp_wifi_start());
     esp_wifi_set_ps(WIFI_PS_NONE); esp_read_mac(own,ESP_MAC_WIFI_STA); ESP_ERROR_CHECK(esp_now_init());
     inbox=xQueueCreate(1,sizeof(RadioFrame));esp_now_register_recv_cb(receive);
@@ -90,4 +91,5 @@ extern "C" void app_main(){
         vTaskDelay(pdMS_TO_TICKS(18));
     }
 }
+
 

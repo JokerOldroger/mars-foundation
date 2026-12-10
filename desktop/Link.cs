@@ -10,7 +10,7 @@ using Microsoft.Extensions.Logging;
 
 namespace DialConsole;
 
-public sealed class Link(Settings config)
+public sealed class Link(Settings config,string endpoint="http://0.0.0.0:8765")
 {
     private WebApplication? app;
     private int active;
@@ -31,7 +31,7 @@ public sealed class Link(Settings config)
     }
     public async Task Start(){
         var builder=WebApplication.CreateSlimBuilder();
-        builder.Logging.ClearProviders();builder.WebHost.UseUrls("http://0.0.0.0:8765");
+        builder.Logging.ClearProviders();builder.WebHost.UseUrls(endpoint);
         app=builder.Build();app.UseWebSockets();app.Map("/dial",Serve);
         await app.StartAsync();
     }
@@ -74,4 +74,5 @@ public sealed class Link(Settings config)
         finally{if(owns){Connected(false);Interlocked.Exchange(ref active,0);}ws.Abort();}
     }
 }
+
 

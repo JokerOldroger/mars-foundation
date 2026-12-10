@@ -1,0 +1,30 @@
+{
+  "version": 1,
+  "manuscriptId": "bench-notes-01",
+  "reportId": "synthetic-review-01",
+  "marks": [
+    {
+      "id": "A1",
+      "type": "Similarity",
+      "section": "Methods",
+      "quote": "The signal stabilized.",
+      "before": "We waited 20 seconds. ",
+      "after": " The interval",
+      "match": "The signal stabilized.",
+      "source": "Synthetic benchmark note, Methods",
+      "hint": "Compare the cited measurement procedure."
+    },
+    {
+      "id": "A2",
+      "type": "AI flag",
+      "section": "Results",
+      "quote": "The signal stabilized.",
+      "before": "Warm-up took one minute. ",
+      "after": " Further trials",
+      "match": "",
+      "source": "Synthetic detector fixture",
+      "hint": "Check whether the claim is supported by the listed trials."
+    }
+  ]
+}
+

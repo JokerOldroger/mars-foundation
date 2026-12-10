@@ -12,6 +12,8 @@ public sealed class Engine(Settings cfg,Review review)
     private int repoIndex;
     private string repoId="",token="",branch="",target="",gitStatus="",reviewStatus="";
     private int volume=-1,lastRead;
+    public string PendingCalibration {get;set;}="";
+    private string lastAction="";
     public bool Testing {get;private set;}
     public string Telemetry {get;private set;}="Waiting for input";
     public string Radio {get;private set;}="Not reported";
@@ -69,9 +71,9 @@ public sealed class Engine(Settings cfg,Review review)
         if(op=="beat"){
             Radio=p.I("radio")==1?"Receiving · FW 0.1.0":"No heartbeat";
             Joystick=p.I("joy")==1?"Detected · FW "+p.I("jfw"):"Not detected";
-            Telemetry=$"Fader {p.I("raw")}%   Target {p.I("target")}%   Pickup {p.I("taken")}   Keys {p.I("keys")}";
+            Telemetry=$"{lastAction} · {p.I("mv")} mV · {p.I("raw")}%   Target {p.I("target")}%   Pickup {p.I("taken")}   Keys {p.I("keys")}";
             DialVersion=p.S("fw");
-        }else Telemetry="Input: "+op;
+        }else lastAction=Telemetry="Input: "+op;
         try{
             if(op=="release")Release();
             if(!Testing)switch(op){
@@ -91,7 +93,9 @@ public sealed class Engine(Settings cfg,Review review)
             if(op=="ready" || op=="beat" && Environment.TickCount-lastRead>=300){lastRead=Environment.TickCount;volume=Audio();}
         }catch(Exception e){if(op is "review" or "done" or "detail")reviewStatus="Word: "+e.GetType().Name;else if(op is "beat" or "volume")volume=-1;}
         if(op is "beat" or "ready")_=Widgets();
-        return new JsonObject{["op"]="state",["vol"]=volume,["test"]=Testing?1:0,["repo"]=repoId,["name"]=repoIndex<cfg.Repositories.Count?Path.GetFileName(cfg.Repositories[repoIndex]):"",["branch"]=branch,["dest"]=target,["preview"]=token,["git"]=gitStatus,["review"]=reviewStatus,["widget"]=cfg.Widget,["value"]=WidgetValue};
+        string command=Testing?PendingCalibration:"";PendingCalibration="";
+        return new JsonObject{["command"]=command,["op"]="state",["vol"]=volume,["test"]=Testing?1:0,["repo"]=repoId,["name"]=repoIndex<cfg.Repositories.Count?Path.GetFileName(cfg.Repositories[repoIndex]):"",["branch"]=branch,["dest"]=target,["preview"]=token,["git"]=gitStatus,["review"]=reviewStatus,["widget"]=cfg.Widget,["value"]=WidgetValue};
     }
 }
+
 

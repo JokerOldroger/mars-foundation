@@ -76,7 +76,8 @@ sealed class ConsoleWindow:Form
                 Add("Set up Wi-Fi / pair accessory",async ()=>{try{await Dialogs.Setup(cfg,Note,()=>online);}catch(Exception e){Note(e.Message);}});
                 Add("Test inputs",()=>ShowPage("Test inputs"));break;
             case "Test inputs":
-                Row("test","Live inputs");Add("Record Fader check",()=>{cfg.FaderChecked=DateTime.Today.ToString("yyyy-MM-dd");cfg.Save();});
+                Row("test","Live inputs");Add("Capture slider minimum",()=>engine.PendingCalibration="low");Add("Capture slider maximum",()=>engine.PendingCalibration="high");
+                Add("Record Fader check",()=>{cfg.FaderChecked=DateTime.Today.ToString("yyyy-MM-dd");cfg.Save();});
                 Add("Record HEX mapping check",()=>{cfg.HexChecked=DateTime.Today.ToString("yyyy-MM-dd");cfg.Save();});
                 Add("Finish test",()=>ShowPage("Devices"));break;
             case "Preferences":
@@ -95,6 +96,12 @@ sealed class ConsoleWindow:Form
                 Add("Locate current passage",()=>Note(review.Navigate(0)));break;
             case "Firmware":
                 page.Controls.Add(new Label{AutoSize=true,Text=$"Protocol 1 · Config {cfg.ConfigVersion} · Target firmware 0.1.0\nDial: {(online?engine.DialVersion:"Unknown")}   DualKey: {engine.Radio}\nUpgrade Dial first, then DualKey; both require protocol 1."});
+                                foreach(string device in new[]{"Dial","DualKey","Joystick","Fader","HEX"}){
+                    Add(device+" · HW "+cfg.HardwareRevisions.GetValueOrDefault(device,"unregistered"),()=>{
+                        var revision=Dialogs.Prompt("Hardware revision from board label",cfg.HardwareRevisions.GetValueOrDefault(device,""));
+                        if(revision!=null){cfg.HardwareRevisions[device]=revision;cfg.Save();ShowPage(name);}
+                    });
+                }
                 foreach(var model in new[]{"Dial","DualKey"})Add("Flash "+model+"…",()=>{using var pick=new OpenFileDialog{Filter="Flash kit|Flash-Dial.ps1"};if(pick.ShowDialog()!=DialogResult.OK)return;
                     var p=new ProcessStartInfo("powershell.exe"){UseShellExecute=true};foreach(var s in new[]{"-NoProfile","-NoExit","-File",pick.FileName,"-Device",model})p.ArgumentList.Add(s);Process.Start(p);});break;
             case "Shortcuts":page.Controls.Add(new Label{AutoSize=true,Text="Home    Rotate to browse · Left to enter · Right to mute\nPaint    Turn for color · Left to paint · Right to undo\nPointer    Left to drag · Right to click · Turn to scroll\nGit    Left to fetch · Right to push · Turn to select repository\nReview    Turn to browse · Left for source · Right to mark reviewed\nHold Right for one second to return home."});break;
@@ -103,4 +110,6 @@ sealed class ConsoleWindow:Form
         RefreshLive();
     }
 }
+
+
 

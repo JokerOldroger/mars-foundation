@@ -32,8 +32,9 @@ public static class Dialogs
         });
     }
     public static async Task Setup(Settings cfg,Action<string> status,Func<bool> wireless){
-        var ports=SerialPort.GetPortNames().Order().ToArray();
-        int i=Pick("Choose USB port",ports);if(i<0)return;
+        var ports=PortDiscovery.EspressifPorts();bool detected=ports.Length>0;
+        if(!detected)ports=SerialPort.GetPortNames().Order().ToArray();
+        int i=detected && ports.Length==1?0:Pick("Choose USB port to identify",ports);if(i<0)return;
         using var port=new SerialPort(ports[i],115200){ReadTimeout=250,WriteTimeout=1000,NewLine="\n"};
         port.Open();
         void Send(object o)=>port.WriteLine(JsonSerializer.Serialize(o));
@@ -60,9 +61,12 @@ public static class Dialogs
         var joined=await Next(port,j=>j.S("status") is "joined" or "wifi-failed" or "bad-password",30000);
         if(joined.S("status")!="joined")throw new IOException("Wi-Fi: "+joined.S("status"));
         status("Joined Wi-Fi. Checking authenticated wireless round trip…");
-        for(int k=0;k<28&&!wireless();k++)await Task.Delay(500);
+                JsonObject verdict; try{verdict=await Next(port,j=>j.S("status") is "wireless-ok" or "auth-failed",18000);}catch(TimeoutException){throw new IOException("Joined Wi-Fi, but PC did not reply. Check LAN address, firewall and Diagnostics.");}
+        if(verdict.S("status")=="auth-failed")throw new IOException("Authentication failed. Repeat USB pairing with this PC.");
+        for(int k=0;k<10&&!wireless();k++)await Task.Delay(100);
         if(!wireless())throw new IOException("PC unreachable or authentication failed. Check Devices diagnostics and Private-network firewall.");
         status("Wireless verified. Use independent power to test reconnection.");
     }
 }
+
 

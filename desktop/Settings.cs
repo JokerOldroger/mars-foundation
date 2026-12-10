@@ -19,6 +19,7 @@ public sealed class Settings
     public string WeatherUrl {get; set;} = "";
     public string StockUrl {get; set;} = "";
     public string FaderChecked {get; set;} = "";
+    public Dictionary<string,string> HardwareRevisions {get;set;} = [];
     public string HexChecked {get; set;} = "";
     public List<string> Repositories {get; set;} = [];
     public string Report {get; set;} = "";
@@ -26,6 +27,7 @@ public sealed class Settings
     public Dictionary<string,HashSet<string>> Reviewed {get; set;} = [];
     public Dictionary<string,string> Bookmark {get; set;} = [];
     public static readonly string Folder = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),"DialConsole");
+    [System.Text.Json.Serialization.JsonIgnore] public string StorageFolder {get; set;} = Folder;
     public static Settings Load()
     {
         var path=Path.Combine(Folder,"settings.json");
@@ -34,8 +36,8 @@ public sealed class Settings
     }
     public void Save()
     {
-        Directory.CreateDirectory(Folder);
-        string path=Path.Combine(Folder,"settings.json");
+        Directory.CreateDirectory(StorageFolder);
+        string path=Path.Combine(StorageFolder,"settings.json");
         File.WriteAllText(path+".new",JsonSerializer.Serialize(this));
         File.Move(path+".new",path,true);
     }
@@ -45,4 +47,6 @@ internal static class Fields
     public static string S(this JsonObject o,string key)=>o[key]?.GetValue<string>()??"";
     public static int I(this JsonObject o,string key)=>o[key]?.GetValue<int>()??0;
 }
+
+
 

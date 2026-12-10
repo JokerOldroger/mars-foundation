@@ -103,6 +103,7 @@ void setup(){
     auto config=M5.config();M5Dial.begin(config,true,false);Serial.begin(115200);
     screen.setColorDepth(16);screen.createSprite(240,240);
     prefs.begin("dialconsole");widget=prefs.getString("widget","Timer");
+    lowMv=prefs.getInt("lowMv",0);highMv=prefs.getInt("highMv",3100);
     brightness=prefs.getInt("light",20);speed=prefs.getInt("speed",45);
     hex.begin();strip.begin();hex.clear();hex.show();strip.setBrightness(18);strip.clear();strip.show();
     WiFi.persistent(false);WiFi.mode(WIFI_STA);WiFi.setSleep(false);mac=WiFi.macAddress();mac.replace(":","");
@@ -128,11 +129,11 @@ void setup(){
 void loop(){
     uint32_t now=millis();M5Dial.update();usbTick();
     if(key.length() && WiFi.status()==WL_CONNECTED)ws.loop();
-    if(auth && (WiFi.status()!=WL_CONNECTED||now-receivedAt>3500)){ws.disconnect();networkEvent(WStype_DISCONNECTED,nullptr,0);}
+    if(auth && (WiFi.status()!=WL_CONNECTED||millis()-receivedAt>3500)){ws.disconnect();networkEvent(WStype_DISCONNECTED,nullptr,0);}
     radioTick();inputs();
     static uint32_t sampleAt=0,saveAt=0,drawAt=0;
     if(now-sampleAt>=15){
-        sampleAt=now;int v=fader.sample(constrain(analogReadMilliVolts(1)/33.f,0.f,100.f));
+        sampleAt=now;rawMv=analogReadMilliVolts(1);int v=fader.sample(constrain((rawMv-lowMv)*100.f/max(100,highMv-lowMv),0.f,100.f));
         if(v>=0){
             if(isVolume()){if(online){heldVolume=v;sentVolumeAt=now;action("volume",v);}}
             else if(page==PAINT){brightness=v;leds();saveAt=now;}
@@ -143,9 +144,11 @@ void loop(){
     if(saveAt&&now-saveAt>1500){prefs.putInt("speed",speed);prefs.putInt("light",brightness);saveAt=0;}
     if(online && now-lastTelemetry>=350){
         lastTelemetry=now;JsonDocument j;j["op"]="beat";j["radio"]=lastRadio?1:0;j["joy"]=lastRadio?radio.joystick:0;j["jfw"]=radio.version;
-        j["raw"]=fader.position;j["taken"]=fader.taken?1:0;j["target"]=fader.target;j["keys"]=keys;j["fw"]="0.1.0";sendFrame(j);
+        j["mv"]=rawMv;j["low"]=lowMv;j["high"]=highMv;j["raw"]=fader.position;j["taken"]=fader.taken?1:0;j["target"]=fader.target;j["keys"]=keys;j["fw"]="0.1.0";sendFrame(j);
     }
     if(running){uint32_t elapsed=now-timerAt;timerAt=now;timerLeft=elapsed>=timerLeft?0:timerLeft-elapsed;if(!timerLeft)running=false;dirty=true;}
     if(dirty && now-drawAt>45){drawAt=now;draw();}delay(2);
 }
+
+
 
