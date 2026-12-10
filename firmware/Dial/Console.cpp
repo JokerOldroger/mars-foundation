@@ -112,6 +112,7 @@ void draw(){
         String value=widgetValue;if(timer){uint32_t sec=(timerLeft+999)/1000;char clock[12];snprintf(clock,sizeof(clock),"%02u:%02u",(unsigned)(sec/60),(unsigned)(sec%60));value=clock;}
         else if(!online||millis()-widgetSeen>1800000)value="Stale";
         screen.setTextSize(timer?3:2);screen.drawString(value,120,116);screen.setTextSize(1);
+        if(!menu && key.isEmpty())screen.drawString("Set up Wi-Fi on PC",120,176);
         if(menu)for(int i=0;i<4;i++){
             int x=iconX[i],y=iconY[i];uint16_t colors[]={TFT_CYAN,TFT_ORANGE,TFT_GREEN,TFT_BLUE};screen.fillCircle(x,y,16,colors[i]);
             if(i==0){screen.drawLine(x-7,y+7,x+6,y-7,TFT_WHITE);screen.drawCircle(x-6,y+6,3,TFT_WHITE);}
@@ -127,11 +128,13 @@ void draw(){
     }else if(page==GIT){
         screen.drawString(gitName,120,62);screen.drawString(gitBranch,120,88);screen.drawString(gitDest,120,115);
         screen.drawString(online?gitMessage:"PC offline",120,147);screen.drawString("Fetch     Push",120,184);
-    }else if(page==REVIEW){screen.drawString("Review",120,68);screen.drawString(reviewMessage,120,120);}
+    }else if(page==REVIEW){screen.drawString("Review",120,68);screen.setFont(&fonts::efontCN_14);screen.setTextWrap(true);screen.setCursor(38,108);screen.print(reviewMessage);}
     else{screen.drawString("Pointer",120,80);screen.drawString(speedMode?"Fader: speed":"Fader: volume",120,140);screen.drawString("Tap to switch",120,170);}
     screen.pushSprite(0,0);dirty=false;
 }
 
 #include "Runtime.h"
+
+
 
 

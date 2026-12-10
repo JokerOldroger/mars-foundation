@@ -16,6 +16,9 @@ jobs:
         with:
           name: Dial-Console-win-x64
           path: dist/client
+      - run: dotnet publish tests/WordSmoke -c Release -r win-x64 --self-contained false -o dist/qa
+      - uses: actions/upload-artifact@v4
+        with: {name: Windows-QA, path: dist/qa}
   dial:
     runs-on: ubuntu-latest
     steps:
@@ -74,5 +77,6 @@ jobs:
           Copy-Item Flash-Dial.ps1 dist/kit
       - uses: actions/upload-artifact@v4
         with: {name: Dial-Console-Flash-Kit, path: dist/kit}
+
 
 

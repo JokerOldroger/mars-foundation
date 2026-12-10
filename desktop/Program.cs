@@ -35,7 +35,7 @@ sealed class ConsoleWindow:Form
         tray.ContextMenuStrip.Items.Add("Open",null,(_,_)=>{Show();Activate();});
         tray.ContextMenuStrip.Items.Add("Exit",null,(_,_)=>{exit=true;Close();});
         tray.DoubleClick+=(_,_)=>{Show();Activate();};
-        FormClosing+=(_,e)=>{if(!exit && e.CloseReason==CloseReason.UserClosing){e.Cancel=true;Hide();}else{engine.Release();tray.Visible=false;}};
+        FormClosing+=(_,e)=>{if(!exit && e.CloseReason==CloseReason.UserClosing){e.Cancel=true;if(engine.Testing)ShowPage("Devices");Hide();}else{engine.Release();tray.Visible=false;}};
         link.Log=s=>BeginInvoke(()=>Note(s));
         link.Connected=b=>Invoke(()=>{online=b;if(!b)engine.Release();RefreshLive();});
         link.Handle=p=>(Task<System.Text.Json.Nodes.JsonObject>)Invoke(()=>Task.FromResult(engine.Process(p)))!;
@@ -110,6 +110,7 @@ sealed class ConsoleWindow:Form
         RefreshLive();
     }
 }
+
 
 
 

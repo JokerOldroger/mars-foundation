@@ -26,14 +26,15 @@ void radioTick(){
             if(page==GIT)action("push");if(page==REVIEW)action("done");
             if(page==PAINT && undoCount){memcpy(artwork,history[--undoCount],sizeof(artwork));leds();}
         }
-        if(left&&!wasLeft){
+        if(left&&!wasLeft&&page==POINTER)action("down");
+        if(!left&&wasLeft){
             if(page==HOME&&menu)change((Page)(selection+1));
-            else if(page==POINTER)action("down");
+            else if(page==POINTER)action("up");
             else if(page==GIT)action("fetch");
             else if(page==REVIEW)action("detail");
             else if(page==PAINT){snapshot();artwork[cursor]=palette[color];leds();}
         }
-        if(!left&&wasLeft&&page==POINTER)action("up");
+
         int x=abs(f.x)>15?f.x:0,y=abs(f.y)>15?f.y:0;
         if((x||y)&&page==POINTER)action("move",0,x*(5+speed)/420,y*(5+speed)/420);
         if((x||y)&&page==PAINT && now-lastPeerScan>170){
@@ -143,12 +144,14 @@ void loop(){
     }
     if(saveAt&&now-saveAt>1500){prefs.putInt("speed",speed);prefs.putInt("light",brightness);saveAt=0;}
     if(online && now-lastTelemetry>=350){
-        lastTelemetry=now;JsonDocument j;j["op"]="beat";j["radio"]=lastRadio?1:0;j["joy"]=lastRadio?radio.joystick:0;j["jfw"]=radio.version;
+        lastTelemetry=now;JsonDocument j;j["op"]="beat";j["radio"]=lastRadio?1:0;j["joy"]=lastRadio?radio.joystick:0;j["jfw"]=radio.version;j["dfw"]=radio.firmware;
         j["mv"]=rawMv;j["low"]=lowMv;j["high"]=highMv;j["raw"]=fader.position;j["taken"]=fader.taken?1:0;j["target"]=fader.target;j["keys"]=keys;j["fw"]="0.1.0";sendFrame(j);
     }
     if(running){uint32_t elapsed=now-timerAt;timerAt=now;timerLeft=elapsed>=timerLeft?0:timerLeft-elapsed;if(!timerLeft)running=false;dirty=true;}
     if(dirty && now-drawAt>45){drawAt=now;draw();}delay(2);
 }
+
+
 
 
 

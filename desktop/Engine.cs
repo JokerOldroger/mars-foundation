@@ -69,7 +69,7 @@ public sealed class Engine(Settings cfg,Review review)
     public JsonObject Process(JsonObject p){
         string op=p.S("op");int val=p.I("v");
         if(op=="beat"){
-            Radio=p.I("radio")==1?"Receiving · FW 0.1.0":"No heartbeat";
+            Radio=p.I("radio")==1?(p.I("dfw")==1?"Receiving · FW 0.1.0":"Receiving · unknown FW"):"No heartbeat";
             Joystick=p.I("joy")==1?"Detected · FW "+p.I("jfw"):"Not detected";
             Telemetry=$"{lastAction} · {p.I("mv")} mV · {p.I("raw")}%   Target {p.I("target")}%   Pickup {p.I("taken")}   Keys {p.I("keys")}";
             DialVersion=p.S("fw");
@@ -97,5 +97,7 @@ public sealed class Engine(Settings cfg,Review review)
         return new JsonObject{["command"]=command,["op"]="state",["vol"]=volume,["test"]=Testing?1:0,["repo"]=repoId,["name"]=repoIndex<cfg.Repositories.Count?Path.GetFileName(cfg.Repositories[repoIndex]):"",["branch"]=branch,["dest"]=target,["preview"]=token,["git"]=gitStatus,["review"]=reviewStatus,["widget"]=cfg.Widget,["value"]=WidgetValue};
     }
 }
+
+
 
 
