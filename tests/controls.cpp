@@ -35,6 +35,3 @@ int main(){
     for(int i=0;i<37;i++){int x,y;hexPosition(i,x,y);coords.insert({x,y});}
     assert(coords.size()==37);
 }
-
-
-

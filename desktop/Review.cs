@@ -30,13 +30,14 @@ public sealed class Review(Settings cfg,Func<object>? wordFactory=null,bool show
         report=r;doc=null;located=false;cfg.Manuscript=manuscript;cfg.Report=path;
         cfg.Reviewed.TryAdd(Key,[]);index=Math.Max(0,Array.FindIndex(r.Marks,m=>m.Id==cfg.Bookmark.GetValueOrDefault(Key)));cfg.Save();
     }
+    private static bool InContext(ReadOnlySpan<char> before,ReadOnlySpan<char> after,Mark mark) =>
+        before.EndsWith(mark.Before??"",StringComparison.Ordinal) && after.StartsWith(mark.After??"",StringComparison.Ordinal);
     public static List<int> Matches(string text,Mark m){
         var all=new List<int>();var contextual=new List<int>();
         for(int pos=0;pos<text.Length;){
             int hit=text.IndexOf(m.Quote,pos,StringComparison.Ordinal);if(hit<0) break;
             all.Add(hit);pos=hit+1;
-            if(text.AsSpan(0,hit).EndsWith(m.Before??"",StringComparison.Ordinal) &&
-               text.AsSpan(hit+m.Quote.Length).StartsWith(m.After??"",StringComparison.Ordinal))contextual.Add(hit);
+            if(InContext(text.AsSpan(0,hit),text.AsSpan(hit+m.Quote.Length),m))contextual.Add(hit);
         }
         return contextual.Count>0?contextual:all;
     }
@@ -66,7 +67,7 @@ public sealed class Review(Settings cfg,Func<object>? wordFactory=null,bool show
             if(actual==m.Quote){
                 string before=doc.Range(Math.Max(0,start-Math.Max(35,m.Before?.Length??0)),start).Text??"";
                 string after=doc.Range(stop,Math.Min(end,stop+Math.Max(35,m.After?.Length??0))).Text??"";
-                candidates.Add((start,stop,before+"〔"+actual+"〕"+after,before.EndsWith(m.Before??"")&&after.StartsWith(m.After??"")));
+                candidates.Add((start,stop,before+"〔"+actual+"〕"+after,InContext(before,after,m)));
             }
             range=doc.Range(start+1,end);
         }
@@ -85,5 +86,3 @@ public sealed class Review(Settings cfg,Func<object>? wordFactory=null,bool show
         detail.Show();return Status;
     }
 }
-
-

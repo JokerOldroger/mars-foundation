@@ -56,6 +56,13 @@ void usbTick(){
         String op=cmd["op"]|"";
         if(op=="hello")Serial.printf("{\"device\":\"Dial\",\"fw\":\"0.1.0\",\"proto\":1,\"mac\":\"%s\"}\n",mac.c_str());
         if(op=="scan"){JsonDocument res;auto a=res["ssids"].to<JsonArray>();int n=WiFi.scanNetworks(false,true);for(int i=0;i<n;i++)a.add(WiFi.SSID(i));WiFi.scanDelete();serializeJson(res,Serial);Serial.println();}
+        if(op=="peer-update" && key.length() && key==cmd["key"].as<String>()){
+            uint8_t newPeer[6],newKey[16];
+            if(decodeHex(cmd["peer"]|"",newPeer,6) && decodeHex(cmd["radio"]|"",newKey,16)){
+                deserializeJson(pending,prefs.getString("pair","{}"));
+                pending["peer"]=cmd["peer"];pending["radio"]=cmd["radio"];pendingAt=millis();dirty=true;
+            }
+        }
         if(op=="setup" && strlen(cmd["key"]|"")==64 && strlen(cmd["ssid"]|"")<=32 && strlen(cmd["host"]|"")>0){pending.set(cmd);pendingAt=millis();dirty=true;}
     }
     if(pendingAt && millis()-pendingAt>30000){pending.clear();pendingAt=0;dirty=true;}
@@ -150,9 +157,3 @@ void loop(){
     if(running){uint32_t elapsed=now-timerAt;timerAt=now;timerLeft=elapsed>=timerLeft?0:timerLeft-elapsed;if(!timerLeft)running=false;dirty=true;}
     if(dirty && now-drawAt>45){drawAt=now;draw();}delay(2);
 }
-
-
-
-
-
-

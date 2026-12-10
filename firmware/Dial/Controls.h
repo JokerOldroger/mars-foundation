@@ -41,4 +41,3 @@ inline void hexPosition(int i,int &x,int &y){
     while(i>=rowSize(row)){i-=rowSize(row);++row;}
     x=120+(2*i-rowSize(row)+1)*13;y=116+(row-3)*23;
 }
-

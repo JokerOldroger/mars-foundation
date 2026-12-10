@@ -18,4 +18,3 @@ inline bool decodeHex(const char *s, uint8_t *out, unsigned count) {
     }
     return true;
 }
-

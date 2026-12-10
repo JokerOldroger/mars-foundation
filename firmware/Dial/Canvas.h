@@ -26,4 +26,3 @@ struct PaintCanvas {
         return (red<<16)|(green<<8)|blue;
     }
 };
-

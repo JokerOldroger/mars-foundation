@@ -39,7 +39,7 @@ public sealed class ConsoleWindow:Form
         link.Log=s=>BeginInvoke(()=>Note(s));
         link.Connected=b=>Invoke(()=>{online=b;if(!b)engine.Release();RefreshLive();});
         link.Handle=p=>(Task<System.Text.Json.Nodes.JsonObject>)Invoke(()=>Task.FromResult(engine.Process(p)))!;
-        Shown+=async (_,_)=>{try{cfg.Save();if(cfg.Report!=""&&File.Exists(cfg.Report))review.Import(cfg.Report,cfg.Manuscript);
+        Shown+=async (_,_)=>{try{cfg.Save();if(cfg.Report!=""&&File.Exists(cfg.Report)){try{review.Import(cfg.Report,cfg.Manuscript);}catch(Exception e){Note("Review import: "+e.Message);}}
             await link.Start();await engine.SelectRepo(0);Note("Listening on LAN port 8765");}catch(Exception e){Note(e.Message);}};
         var timer=new System.Windows.Forms.Timer{Interval=300};timer.Tick+=(_,_)=>RefreshLive();timer.Start();
         FormClosed+=(_,_)=>{timer.Dispose();tray.Dispose();};
@@ -122,9 +122,3 @@ public sealed class ConsoleWindow:Form
         RefreshLive();
     }
 }
-
-
-
-
-
-

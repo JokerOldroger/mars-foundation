@@ -18,4 +18,3 @@ internal static class PortDiscovery
         return SerialPort.GetPortNames().Where(found.Contains).Order().ToArray();
     }
 }
-

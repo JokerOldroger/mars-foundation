@@ -47,6 +47,3 @@ internal static class Fields
     public static string S(this JsonObject o,string key)=>o[key]?.GetValue<string>()??"";
     public static int I(this JsonObject o,string key)=>o[key]?.GetValue<int>()??0;
 }
-
-
-

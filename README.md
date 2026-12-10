@@ -10,7 +10,7 @@
 4. 打开 Devices → Set up Wi-Fi / pair accessory。USB 数据线接 Dial。客户端从 Windows 设备信息筛选乐鑫串口，并发送 hello 识别固件。多个候选时选择端口，再检查显示的型号、版本和 MAC。COM19 是历史枚举值。
 5. 选择由 Dial 扫描到的 2.4 GHz SSID，或输入隐藏 SSID。填写密码及当前电脑可从局域网访问的 IPv4 地址。以太网连接的电脑同样支持。点触 Dial 屏幕确认写入配对；已有绑定时屏幕提示替换。Wi-Fi 密码只在向导内存和设备 NVS 中使用。
 6. 观察 USB 识别、加入 Wi-Fi、无线认证三个阶段。Windows 防火墙应允许当前程序在受信任的专用网络接收 TCP 8765。两端要能互访。完成后，给 Dial 单独供电，上电观察 Wi-Fi 自动重连。
-7. 接上 DualKey 的 USB，在同一入口选 DualKey，写入 Dial 地址和 ESP-NOW 密钥。根据提示重新接 Dial 完成对端地址配置。首次配对需要两台板都与同一份电脑配置交换身份。DualKey 在没有收到 Dial 心跳时轮询信道，收到加密信标后跟随 Dial 所在 AP 信道。Dial 有配对数据时也可以在没有电脑的情况下接收双键。
+7. 接上 DualKey 的 USB，在同一入口选 DualKey，写入 Dial 地址和 ESP-NOW 密钥。根据提示重新接 Dial，选 Update DualKey pairing，点触圆屏确认即可，无需重新输入 Wi-Fi 密码。首次配对需要两台板都与同一份电脑配置交换身份。DualKey 在没有收到 Dial 心跳时轮询信道，收到加密信标后跟随 Dial 所在 AP 信道。Dial 有配对数据时也可以在没有电脑的情况下接收双键。
 8. 打开 Test inputs 检查推子读数、按键和摇杆，分别在推子两端捕获最小和最大值，再记录人工检查结果。HEX 在绘画页点 Test 后转动旋钮逐灯核对；回到 Windows 记录验证日期。Fader 和 HEX 的日期指上次人工检查。教程中的设备缩略图请见 [视觉来源](docs/hardware.md)。
 
 关窗口后后台继续运行。在托盘选择 Open 重新打开，选择 Exit 退出。Windows 设置、仓库允许清单和复核进度保存在当前用户的 `%LOCALAPPDATA%\DialConsole`。配对凭据保存在该用户的本地配置中，请勿共享该目录。协议使用双向 HMAC-SHA256 验证局域网 WebSocket 消息，应用数据在网络上以明文传输。适用范围为受信任的局域网。
@@ -69,6 +69,3 @@ g++ -std=c++17 tests/controls.cpp -o /tmp/dial-controls && /tmp/dial-controls
 ```
 
 Git 测试在随机临时目录内新建 bare remote 和两个克隆。WebSocket 测试在本机回环使用临时端口和随机密钥。固件清单生成器读取分区表并检查镜像不覆盖 NVS。已运行项目与设备验收步骤见 [验收记录](docs/acceptance.md)。
-
-
-

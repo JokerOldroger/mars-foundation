@@ -20,4 +20,3 @@ public sealed class WindowsInput : IWindowsInput
         return (int)Math.Round(endpoint.MasterVolumeLevelScalar*100);
     }
 }
-

@@ -39,4 +39,3 @@ internal static class WidgetFeeds
         return (DateOnly.FromDateTime(DateTime.UtcNow).DayNumber-day.DayNumber>1?"Stale ":"")+price.ToString("0.##",culture);
     }
 }
-

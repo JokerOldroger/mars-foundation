@@ -11,13 +11,17 @@ jobs:
         with:
           dotnet-version: '10.0.x'
       - run: dotnet run --project tests/GitTests.csproj
-      - run: dotnet publish desktop -c Release -r win-x64 --self-contained false -o dist/client
+      - shell: pwsh
+        run: |
+          dotnet publish desktop -c Release -r win-x64 --self-contained false -o dist/client
+          if ($LASTEXITCODE) {exit $LASTEXITCODE}
+          @{commit=$env:GITHUB_SHA; sdk=(dotnet --version); protocol=1; configuration=1} | ConvertTo-Json | Set-Content dist/client/build-info.json
       - uses: actions/upload-artifact@v4
         with:
           name: Dial-Console-win-x64
           path: dist/client
       - run: dotnet publish tests/WordSmoke -c Release -r win-x64 --self-contained false -o dist/qa
-      - run: dist/qa/WordSmoke.exe --inputs dist/input-check.png
+      - run: dist/qa/WordSmoke.exe --inputs dist/qa/Devices-preview.png
       - uses: actions/upload-artifact@v4
         with: {name: Windows-QA, path: dist/qa}
   dial:
@@ -78,7 +82,3 @@ jobs:
           Copy-Item Flash-Dial.ps1 dist/kit
       - uses: actions/upload-artifact@v4
         with: {name: Dial-Console-Flash-Kit, path: dist/kit}
-
-
-
-

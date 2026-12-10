@@ -1,7 +1,5 @@
-using NAudio.CoreAudioApi;
-using System.Runtime.InteropServices;
 using System.Text.Json.Nodes;
-using System.Text.Json;
+
 
 namespace DialConsole;
 
@@ -10,7 +8,7 @@ public sealed class Engine(Settings cfg,Review review,IWindowsInput? output=null
     private readonly IWindowsInput input=output??new WindowsInput();
     private bool held,busy;
     private int repoIndex;
-    private string repoId="",token="",branch="",target="",gitStatus="",reviewStatus="";
+    private string previewPath="",repoId="",token="",branch="",target="",gitStatus="",reviewStatus="";
     private int volume=-1,lastRead;
     public string PendingCalibration {get;set;}="";
     private string lastAction="";
@@ -45,15 +43,18 @@ public sealed class Engine(Settings cfg,Review review,IWindowsInput? output=null
         busy=true;token="";
         try{
             var next=await GitService.Inspect(path);repoId=repoIndex.ToString();
-            token=next.Token;branch=next.Branch;target=next.Target;gitStatus=next.Block;
+            previewPath=path;token=next.Token;branch=next.Branch;target=next.Target;gitStatus=next.Block;
         }catch{gitStatus="Repository unavailable";}finally{busy=false;}
     }
     private async Task Git(string action,string id,string tag){
         if(busy||Testing||tag.Length==0||id!=repoId||tag!=token||repoIndex>=cfg.Repositories.Count)return;
+        if(!string.Equals(cfg.Repositories[repoIndex],previewPath,StringComparison.OrdinalIgnoreCase)){await SelectRepo(0);return;}
+        var path=previewPath;
         busy=true;gitStatus="Working";
-        try{gitStatus=await GitService.Execute(cfg.Repositories[repoIndex],action,tag);}
+        try{gitStatus=await GitService.Execute(path,action,tag);}
         catch(Exception e){gitStatus=e is TimeoutException?"Git timed out":"Git unavailable";}
         finally{busy=false;}
+        if(gitStatus=="Target changed; preview again"){await SelectRepo(0);gitStatus="Target changed; check preview";}
     }
     public JsonObject Process(JsonObject p){
         string op=p.S("op");int val=p.I("v");
@@ -86,9 +87,3 @@ public sealed class Engine(Settings cfg,Review review,IWindowsInput? output=null
         return new JsonObject{["command"]=command,["op"]="state",["vol"]=volume,["test"]=Testing?1:0,["repo"]=repoId,["name"]=repoIndex<cfg.Repositories.Count?Path.GetFileName(cfg.Repositories[repoIndex]):"",["branch"]=branch,["dest"]=target,["preview"]=token,["git"]=gitStatus,["review"]=reviewStatus,["widget"]=cfg.Widget,["value"]=WidgetValue};
     }
 }
-
-
-
-
-
-

@@ -7,6 +7,10 @@ internal static class Program
     [STAThread] static void Main(string[] args){
         if(args.Length==2 && args[0]=="--inputs"){
             ApplicationConfiguration.Initialize();
+            var repeated=new Mark("test","Similarity","Methods","same","two "," end","","","");
+            Check(Review.Matches("one same. two same end",repeated).SequenceEqual(new[]{14}),"text context disambiguation");
+            Check(Review.Matches("same / same",repeated with{Before="",After=""}).Count==2,"text ambiguity preserved");
+            Check(Review.Matches("absent",repeated).Count==0,"unmatched text");
             var cfg=new Settings();var output=new FakeInput();var engine=new Engine(cfg,new Review(cfg),output);
             JsonObject Frame(string op,int value=0)=>new(){["op"]=op,["v"]=value};
             engine.Process(Frame("volume",42));Check(output.Level==42,"volume dispatch");

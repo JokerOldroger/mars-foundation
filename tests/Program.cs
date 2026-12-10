@@ -25,5 +25,3 @@ try{
     Check(head==(await GitService.Run(root,"--git-dir=origin.git","rev-parse","main")).Output,"rejected pushes preserved remote");
     await Git(a,"checkout","--detach");Check((await GitService.Inspect(a)).Block=="Detached HEAD","detached");
 }finally{foreach(var f in Directory.GetFiles(root,"*",SearchOption.AllDirectories))File.SetAttributes(f,FileAttributes.Normal);Directory.Delete(root,true);}
-
-

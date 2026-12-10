@@ -57,6 +57,7 @@ public sealed class Link(Settings config,string endpoint="http://0.0.0.0:8765")
             while(ws.State==WebSocketState.Open){
                 timeout.CancelAfter(3500);
                 var frame=await Read(ws,timeout.Token);
+                if(config.Key!=key || config.DialMac!=hello.S("mac"))throw new IOException("Pairing replaced");
                 var body=frame.S("body");
                 if(frame.I("seq")!=received+1 || frame.S("session")!=session ||
                     !CryptographicOperations.FixedTimeEquals(Convert.FromHexString(frame.S("tag")),Convert.FromHexString(Sign(key,"D",session,received+1,body))))throw new IOException("Authentication or sequence failed");
@@ -74,5 +75,3 @@ public sealed class Link(Settings config,string endpoint="http://0.0.0.0:8765")
         finally{if(owns){Connected(false);Interlocked.Exchange(ref active,0);}ws.Abort();}
     }
 }
-
-

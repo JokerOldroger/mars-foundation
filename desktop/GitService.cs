@@ -56,8 +56,7 @@ public static class GitService
         };
         if(result.Code==0) return action=="fetch"?"Fetch complete":result.Output.Contains("[up to date]")?"Up to date":"Push complete";
         if(result.Output.Contains("reject",StringComparison.OrdinalIgnoreCase)) return "Remote rejected push";
-        if(result.Output.Contains("auth",StringComparison.OrdinalIgnoreCase)||result.Output.Contains("credential",StringComparison.OrdinalIgnoreCase))return "Authentication failed";
+        if(new[]{"auth","credential","permission denied","error: 403","error: 401"}.Any(message=>result.Output.Contains(message,StringComparison.OrdinalIgnoreCase)))return "Authentication failed";
         return "Git failed (exit "+result.Code+")";
     }
 }
-

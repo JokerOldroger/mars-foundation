@@ -48,6 +48,16 @@ public static class Dialogs
             cfg.DualMac=mac;cfg.Save();status("DualKey paired. Update Dial by USB to install its peer address.");return;
         }
         if(model!="Dial")throw new IOException("Unknown board");
+        if(cfg.DialMac==mac && cfg.DualMac!=""){
+            int task=Pick("Dial USB setup",["Update DualKey pairing","Set up Wi-Fi"]);
+            if(task<0)return;
+            if(task==0){
+                Send(new {op="peer-update",peer=cfg.DualMac,radio=cfg.RadioKey,key=cfg.Key});
+                status("Tap Dial to confirm accessory pairing");
+                await Next(port,j=>j.S("status")=="saved",35000);
+                status("Accessory pairing saved. Watch Devices for the DualKey heartbeat.");return;
+            }
+        }
         Send(new {op="scan"});var scan=await Next(port,j=>j.ContainsKey("ssids"),18000);
         var networks=scan["ssids"]!.AsArray().Select(n=>n!.ToString()).Distinct().Append("Enter hidden network…").ToArray();
         int n=Pick("Choose a network scanned by Dial",networks);if(n<0)return;
@@ -55,9 +65,12 @@ public static class Dialogs
         var pass=Prompt("Wi-Fi password","",true);if(pass==null)return;
         var addresses=Dns.GetHostAddresses(Dns.GetHostName()).Where(a=>a.AddressFamily==AddressFamily.InterNetwork&&!IPAddress.IsLoopback(a)).Select(a=>a.ToString()).ToArray();
         var host=Prompt("PC LAN address",cfg.Host!=""?cfg.Host:addresses.FirstOrDefault()??"");if(string.IsNullOrWhiteSpace(host))return;
-        Send(new {op="setup",ssid,pass,host,key=cfg.Key,peer=cfg.DualMac,radio=cfg.RadioKey});
+        bool newDevice=cfg.DialMac!="" && mac!=cfg.DialMac;
+        var hostKey=newDevice?Convert.ToHexString(System.Security.Cryptography.RandomNumberGenerator.GetBytes(32)):cfg.Key;
+        var radioKey=newDevice?Convert.ToHexString(System.Security.Cryptography.RandomNumberGenerator.GetBytes(16)):cfg.RadioKey;
+        Send(new {op="setup",ssid,pass,host,key=hostKey,peer=newDevice?"":cfg.DualMac,radio=radioKey});
         status("Confirm binding on Dial touchscreen");
-        await Next(port,j=>j.S("status")=="saved",35000);cfg.Host=host;cfg.DialMac=mac;cfg.Save();
+        await Next(port,j=>j.S("status")=="saved",35000);cfg.Host=host;cfg.DialMac=mac;cfg.Key=hostKey;cfg.RadioKey=radioKey;if(newDevice)cfg.DualMac="";cfg.Save();
         var joined=await Next(port,j=>j.S("status") is "joined" or "wifi-failed" or "bad-password",30000);
         if(joined.S("status")!="joined")throw new IOException("Wi-Fi: "+joined.S("status"));
         status("Joined Wi-Fi. Checking authenticated wireless round trip…");
@@ -68,5 +81,3 @@ public static class Dialogs
         status("Wireless verified. Use independent power to test reconnection.");
     }
 }
-
-

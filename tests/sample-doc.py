@@ -18,5 +18,3 @@ doc.add_heading("Results",1)
 doc.add_paragraph("Warm-up took one minute. The signal stabilized. Further trials are needed to confirm repeatability.")
 doc.core_properties.author="Dial Console"
 doc.save(Path(__file__).resolve().parents[1]/"samples"/"bench-notes.docx")
-
-
