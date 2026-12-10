@@ -24,7 +24,7 @@ void radioTick(){
         if(press==Press::Short){
             if(page==HOME)action("mute");if(page==POINTER)action("right");
             if(page==GIT)action("push");if(page==REVIEW)action("done");
-            if(page==PAINT && undoCount){memcpy(artwork,history[--undoCount],sizeof(artwork));leds();}
+            if(page==PAINT){canvas.undo();leds();}
         }
         if(left&&!wasLeft&&page==POINTER)action("down");
         if(!left&&wasLeft){
@@ -32,7 +32,7 @@ void radioTick(){
             else if(page==POINTER)action("up");
             else if(page==GIT)action("fetch");
             else if(page==REVIEW)action("detail");
-            else if(page==PAINT){snapshot();artwork[cursor]=palette[color];leds();}
+            else if(page==PAINT){canvas.beginStroke();canvas.pixels[cursor]=palette[color];leds();}
         }
 
         int x=abs(f.x)>15?f.x:0,y=abs(f.y)>15?f.y:0;
@@ -89,12 +89,12 @@ void inputs(){
     if(page==PAINT && touch && t.y>=38 && walk<0){
         static int oldX,oldY;
         int startX=stroking?oldX:t.x,startY=stroking?oldY:t.y;
-        if(!stroking)snapshot();
+        if(!stroking)canvas.beginStroke();
         stroking=true;oldX=t.x;oldY=t.y;
         for(int i=0;i<37;i++){
             int x,y;hexPosition(i,x,y);float dx=t.x-startX,dy=t.y-startY;
             float f=constrain(((x-startX)*dx+(y-startY)*dy)/max(1.f,dx*dx+dy*dy),0.f,1.f);
-            if(sq(x-startX-f*dx)+sq(y-startY-f*dy)<135){artwork[i]=palette[color];cursor=i;}
+            if(sq(x-startX-f*dx)+sq(y-startY-f*dy)<135){canvas.pixels[i]=palette[color];cursor=i;}
         }
         leds();dirty=true;
     }
@@ -150,6 +150,7 @@ void loop(){
     if(running){uint32_t elapsed=now-timerAt;timerAt=now;timerLeft=elapsed>=timerLeft?0:timerLeft-elapsed;if(!timerLeft)running=false;dirty=true;}
     if(dirty && now-drawAt>45){drawAt=now;draw();}delay(2);
 }
+
 
 
 

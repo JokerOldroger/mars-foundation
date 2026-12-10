@@ -12,7 +12,7 @@ internal static class Program
         Application.Run(new ConsoleWindow(Settings.Load()));
     }
 }
-sealed class ConsoleWindow:Form
+public sealed class ConsoleWindow:Form
 {
     readonly Settings cfg;
     readonly Review review;
@@ -59,6 +59,17 @@ sealed class ConsoleWindow:Form
         row.Controls.Add(new Label{Text=name,Width=160,Height=45,TextAlign=ContentAlignment.MiddleLeft,Font=new("Segoe UI",11,FontStyle.Bold)});
         var label=new Label{Width=260,Height=45,TextAlign=ContentAlignment.MiddleLeft};row.Controls.Add(label);live[key]=label;page.Controls.Add(row);
     }
+    void DialCard(){
+        var card=new Panel{Width=520,Height=108,Margin=new(0,0,0,14),BackColor=Color.White};
+        card.Paint+=(_,e)=>{using var pen=new Pen(Color.FromArgb(200,214,226));e.Graphics.DrawRectangle(pen,0,0,card.Width-1,card.Height-1);};
+        card.Controls.Add(new PictureBox{ImageLocation=Path.Combine(AppContext.BaseDirectory,"assets","dial.png"),SizeMode=PictureBoxSizeMode.Zoom,Bounds=new(14,19,68,68)});
+        card.Controls.Add(new Label{Text="M5Stack Dial v1.1",AutoSize=true,Location=new(95,22),Font=new("Segoe UI",15,FontStyle.Bold)});
+        var connection=new Label{Location=new(96,62),Width=270,ForeColor=Color.DimGray};
+        live["dial"]=connection;card.Controls.Add(connection);
+        var test=Button("Test inputs",()=>ShowPage("Test inputs"),112);
+        test.Location=new(392,33);test.BackColor=Color.FromArgb(0,116,208);test.ForeColor=Color.White;test.FlatAppearance.BorderSize=0;
+        card.Controls.Add(test);page.Controls.Add(card);
+    }
     void RefreshLive(){
         foreach(var (id,label) in live)label.Text=id switch{
             "dial"=>online?"Connected via Wi-Fi · "+engine.DialVersion:"Offline",
@@ -69,12 +80,13 @@ sealed class ConsoleWindow:Form
     }
     void ShowPage(string name){
         engine.SetTest(name=="Test inputs");live.Clear();while(page.Controls.Count>0)page.Controls[0].Dispose();
+        foreach(Button item in nav.Controls){item.TextAlign=ContentAlignment.MiddleLeft;item.FlatAppearance.BorderSize=0;item.BackColor=item.Text==name?Color.FromArgb(205,235,249):nav.BackColor;}
         Heading(name=="Devices"?"My devices":name);
         switch(name){
             case "Devices":
-                Row("dial","M5Stack Dial v1.1");Row("dual","Chain DualKey");Row("joy","Chain Joystick");Row("fader","Unit Fader");Row("hex","Unit HEX");
+                DialCard();Row("dual","Chain DualKey");Row("joy","Chain Joystick");Row("fader","Unit Fader");Row("hex","Unit HEX");
                 Add("Set up Wi-Fi / pair accessory",async ()=>{try{await Dialogs.Setup(cfg,Note,()=>online);}catch(Exception e){Note(e.Message);}});
-                Add("Test inputs",()=>ShowPage("Test inputs"));break;
+                break;
             case "Test inputs":
                 Row("test","Live inputs");Add("Capture slider minimum",()=>engine.PendingCalibration="low");Add("Capture slider maximum",()=>engine.PendingCalibration="high");
                 Add("Record Fader check",()=>{cfg.FaderChecked=DateTime.Today.ToString("yyyy-MM-dd");cfg.Save();});
@@ -110,6 +122,8 @@ sealed class ConsoleWindow:Form
         RefreshLive();
     }
 }
+
+
 
 
 

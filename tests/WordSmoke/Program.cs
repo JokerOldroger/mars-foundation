@@ -5,6 +5,21 @@ internal static class Program
 {
     static void Check(bool condition,string test){if(!condition)throw new Exception(test);Console.WriteLine("PASS "+test);}
     [STAThread] static void Main(string[] args){
+        if(args.Length==2 && args[0]=="--inputs"){
+            ApplicationConfiguration.Initialize();
+            var cfg=new Settings();var output=new FakeInput();var engine=new Engine(cfg,new Review(cfg),output);
+            JsonObject Frame(string op,int value=0)=>new(){["op"]=op,["v"]=value};
+            engine.Process(Frame("volume",42));Check(output.Level==42,"volume dispatch");
+            engine.Process(Frame("down"));engine.Release();Check(output.Flags.SequenceEqual(new uint[]{2,4}),"link loss releases drag");
+            engine.Process(Frame("down"));engine.Process(Frame("release"));Check(output.Flags.SequenceEqual(new uint[]{2,4,2,4}),"radio loss or mode exit releases drag");
+            int count=output.Flags.Count;engine.SetTest(true);engine.Process(Frame("right"));engine.Process(Frame("volume",80));
+            Check(output.Flags.Count==count && output.Level==42,"test inputs suppresses desktop effects");
+            using var window=new ConsoleWindow(cfg);
+            using var preview=new Bitmap(window.Width,window.Height);
+            window.DrawToBitmap(preview,new Rectangle(0,0,preview.Width,preview.Height));
+            preview.Save(args[1],System.Drawing.Imaging.ImageFormat.Png);
+            return;
+        }
         if(args.Length!=1)throw new ArgumentException("Provide sample directory");
         string sample=Path.GetFullPath(args[0]);
         var root=Directory.CreateTempSubdirectory("dial-word-");
@@ -32,7 +47,20 @@ internal static class Program
             var absent=JsonNode.Parse(File.ReadAllText(report))!;absent["reportId"]="missing";absent["marks"]![0]!["quote"]="Missing text";
             var missing=Path.Combine(root.FullName,"missing.json");File.WriteAllText(missing,absent.ToJsonString());reopened.Import(missing,manuscript);
             Check(reopened.Navigate(0)=="Text not found","missing passage");
-        }finally{if(word!=null)word.Quit(0);root.Delete(true);}
+                }finally{
+            if(word!=null){word.Documents.Close(0);word.Quit(0);System.Runtime.InteropServices.Marshal.FinalReleaseComObject(word);}
+            for(int attempt=0;;attempt++){
+                try{root.Delete(true);break;}catch(IOException) when(attempt<30){Thread.Sleep(200);}
+            }
+        }
     }
 }
 
+
+internal sealed class FakeInput:IWindowsInput
+{
+    public int Level=50;
+    public List<uint> Flags=[];
+    public int Volume(int? set=null,bool mute=false){if(set.HasValue)Level=set.Value;return Level;}
+    public void Mouse(uint flags,int x=0,int y=0,int data=0)=>Flags.Add(flags);
+}

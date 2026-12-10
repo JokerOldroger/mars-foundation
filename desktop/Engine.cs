@@ -5,9 +5,9 @@ using System.Text.Json;
 
 namespace DialConsole;
 
-public sealed class Engine(Settings cfg,Review review)
+public sealed class Engine(Settings cfg,Review review,IWindowsInput? output=null)
 {
-    [DllImport("user32.dll")] private static extern void mouse_event(uint flags,int x,int y,int data,UIntPtr extra);
+    private readonly IWindowsInput input=output??new WindowsInput();
     private bool held,busy;
     private int repoIndex;
     private string repoId="",token="",branch="",target="",gitStatus="",reviewStatus="";
@@ -23,30 +23,19 @@ public sealed class Engine(Settings cfg,Review review)
     private DateTime widgetAt;
     private string widgetConfig="";
     private readonly HttpClient http=new(){Timeout=TimeSpan.FromSeconds(5)};
-    public void Release(){if(held){mouse_event(4,0,0,0,0);held=false;}}
+    public void Release(){if(held){input.Mouse(4);held=false;}}
     public void SetTest(bool on){Release();Testing=on;}
-    private int Audio(int? set=null,bool mute=false){
-        using var enumerator=new MMDeviceEnumerator();
-        using var device=enumerator.GetDefaultAudioEndpoint(DataFlow.Render,Role.Multimedia);
-        var endpoint=device.AudioEndpointVolume;
-        if(set.HasValue)endpoint.MasterVolumeLevelScalar=Math.Clamp(set.Value,0,100)/100f;
-        if(mute)endpoint.Mute=!endpoint.Mute;
-        return (int)Math.Round(endpoint.MasterVolumeLevelScalar*100);
-    }
     public async Task Widgets(){
         string template=cfg.Widget=="Weather"?cfg.WeatherUrl:cfg.StockUrl;
         string location=cfg.Widget=="Weather"?cfg.Location:cfg.Symbol;
         string fingerprint=template+"|"+location+"|"+cfg.Widget;
-        if(cfg.Widget=="Timer"||template==""){WidgetValue="No data";return;}
+        if(cfg.Widget=="Timer"){widgetConfig="";WidgetValue="No data";return;}
         if(fingerprint==widgetConfig && DateTime.UtcNow-widgetAt<TimeSpan.FromMinutes(5))return;
         widgetAt=DateTime.UtcNow;widgetConfig=fingerprint;
         try{
-            var uri=new Uri(template.Replace("{value}",Uri.EscapeDataString(location)));
-            if(uri.Scheme!="https")throw new InvalidDataException();
-            var item=JsonNode.Parse(await http.GetStringAsync(uri))!.AsObject();
-            DateTimeOffset at=DateTimeOffset.Parse(item.S("asOf"));
-            WidgetValue=DateTimeOffset.UtcNow-at>TimeSpan.FromMinutes(30)?"Stale":item.S("display");
-        }catch{WidgetValue="Unavailable";}
+            string result=await WidgetFeeds.Query(http,cfg.Widget,location,template);
+            if(widgetConfig==fingerprint)WidgetValue=result;
+        }catch{if(widgetConfig==fingerprint)WidgetValue="Unavailable";}
     }
     public async Task SelectRepo(int change){
         if(busy)return;
@@ -77,26 +66,28 @@ public sealed class Engine(Settings cfg,Review review)
         try{
             if(op=="release")Release();
             if(!Testing)switch(op){
-                case "volume":volume=Audio(val);break;
-                case "mute":volume=Audio(mute:true);break;
-                case "down":if(!held){mouse_event(2,0,0,0,0);held=true;}break;
+                case "volume":volume=input.Volume(val);break;
+                case "mute":volume=input.Volume(mute:true);break;
+                case "down":if(!held){input.Mouse(2);held=true;}break;
                 case "up":Release();break;
-                case "right":mouse_event(8,0,0,0,0);mouse_event(16,0,0,0,0);break;
-                case "move":mouse_event(1,Math.Clamp(p.I("x"),-40,40),Math.Clamp(p.I("y"),-40,40),0,0);break;
-                case "wheel":mouse_event(0x800,0,0,120*Math.Clamp(val,-6,6),0);break;
+                case "right":input.Mouse(8);input.Mouse(16);break;
+                case "move":input.Mouse(1,Math.Clamp(p.I("x"),-40,40),Math.Clamp(p.I("y"),-40,40));break;
+                case "wheel":input.Mouse(0x800,0,0,120*Math.Clamp(val,-6,6));break;
                 case "repo":_=SelectRepo(val);break;
                 case "fetch":case "push":_=Git(op,p.S("repo"),p.S("preview"));break;
                 case "review":reviewStatus=review.Navigate(val);break;
                 case "done":reviewStatus=review.Navigate(1,true);break;
                 case "detail":reviewStatus=review.Toggle();break;
             }
-            if(op=="ready" || op=="beat" && Environment.TickCount-lastRead>=300){lastRead=Environment.TickCount;volume=Audio();}
+            if(op=="ready" || op=="beat" && Environment.TickCount-lastRead>=300){lastRead=Environment.TickCount;volume=input.Volume();}
         }catch(Exception e){if(op is "review" or "done" or "detail")reviewStatus="Word: "+e.GetType().Name;else if(op is "beat" or "volume")volume=-1;}
         if(op is "beat" or "ready")_=Widgets();
         string command=Testing?PendingCalibration:"";PendingCalibration="";
         return new JsonObject{["command"]=command,["op"]="state",["vol"]=volume,["test"]=Testing?1:0,["repo"]=repoId,["name"]=repoIndex<cfg.Repositories.Count?Path.GetFileName(cfg.Repositories[repoIndex]):"",["branch"]=branch,["dest"]=target,["preview"]=token,["git"]=gitStatus,["review"]=reviewStatus,["widget"]=cfg.Widget,["value"]=WidgetValue};
     }
 }
+
+
 
 
 

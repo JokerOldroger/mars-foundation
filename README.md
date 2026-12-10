@@ -40,7 +40,7 @@
 
 ## 配置资料
 
-- Preferences 可选 Timer、Weather、Stocks，并配置位置、代码与 HTTPS 数据源模板。模板里的 `{value}` 会替换为经过转义的地点或代码。数据源需返回 `{"display":"18 C","asOf":"2026-12-10T08:00:00Z"}` 这种 JSON。查询间隔 5 分钟，超过 30 分钟显示 Stale，未配置显示 No data，请求失败显示 Unavailable。使用自选适配服务时需保留原始数据时间。
+- Preferences 可选 Timer、Weather、Stocks，并配置位置、代码与 HTTPS 数据源模板。模板里的 `{value}` 会替换为经过转义的地点或代码。数据源需返回 `{"display":"18 C","asOf":"2026-12-10T08:00:00Z"}` 这种 JSON。查询间隔 5 分钟，超过 30 分钟显示 Stale，缺少必要配置会提示设置，请求失败显示 Unavailable。自选源需保留原始数据时间。留空源地址时，天气用 Open-Meteo 地名搜索与当前天气接口，输入城市即可；行情用 Alpha Vantage GLOBAL_QUOTE，需在启动客户端前设置用户环境变量 DIAL_ALPHA_VANTAGE_KEY。价格按其最近交易日展示，超过一天标 Stale。服务可能有额度或延迟。
 - Git & Review → Add Git repository 登记本机工作树。Git 页显示本地分支和上游。凭据使用本机已配置的 Git 凭据管理器。没有单一远端上游、目标变化、分离 HEAD、合并或变基中均会回显。客户端通过参数列表执行预定义操作。不会代为暂存、提交、拉取或强制更新。
 - Git & Review → Import review report and manuscript 先选 [示例报告](samples/review.json)，再选 [合成 Word 稿](samples/bench-notes.docx)。JSON 顶层包含 version、manuscriptId、reportId 和 marks。每个标记有稳定 id、type、section、quote、before、after、match、source、hint。按报告和文稿标识保存进度。重复原句优先用前后文消歧，仍有多个匹配时在电脑上选择。找不到显示 Text not found。支持 Word 正文范围。实际检测平台的解析器需要该平台的脱敏逐句报告。
 - Firmware 页人工登记板上标注的硬件修订。软件版本与通信协议通过握手或遥测获取，配置版本另存。摇杆由官方 Chain 协议读取版本，本工具的升级对象是 Dial 和 DualKey。
@@ -69,4 +69,6 @@ g++ -std=c++17 tests/controls.cpp -o /tmp/dial-controls && /tmp/dial-controls
 ```
 
 Git 测试在随机临时目录内新建 bare remote 和两个克隆。WebSocket 测试在本机回环使用临时端口和随机密钥。固件清单生成器读取分区表并检查镜像不覆盖 NVS。已运行项目与设备验收步骤见 [验收记录](docs/acceptance.md)。
+
+
 

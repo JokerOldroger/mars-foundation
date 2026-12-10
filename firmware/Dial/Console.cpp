@@ -9,6 +9,7 @@
 #include <mbedtls/md.h>
 #include "Radio.h"
 #include "Controls.h"
+#include "Canvas.h"
 
 // HOME, PAINT, POINTER, GIT, REVIEW
 enum Page { HOME,PAINT,POINTER,GIT,REVIEW };
@@ -31,8 +32,8 @@ bool radioReady=false,online=false,auth=false,waitRelease=true,dirty=true,menu=f
 int lowMv=0,highMv=3100,rawMv=0;
 int selection=0,color=0,cursor=18,brightness=20,speed=45,volume=-1,heldVolume=-1,walk=-1,encoder=0;
 unsigned long sentVolumeAt=0,widgetSeen=0;
-uint32_t artwork[37]{},history[12][37]{};
-int undoCount=0;
+PaintCanvas canvas;
+
 const uint32_t palette[]={0xff4060,0xffa020,0xffdc40,0x48df90,0x27ccff,0x9c65ff,0xffffff,0};
 const int iconX[]={48,94,146,192},iconY[]={171,198,198,171};
 String randomHex(){char s[17];snprintf(s,sizeof(s),"%08lX%08lX",(unsigned long)esp_random(),(unsigned long)esp_random());return s;}
@@ -90,17 +91,16 @@ void networkEvent(WStype_t type,uint8_t* payload,size_t len){
 }
 void leds(){
     for(int i=0;i<37;i++){
-        uint32_t c=walk>=0?(i==walk?0xffffff:0):artwork[i];
-        hex.setPixelColor(i,hex.Color(((c>>16)&255)*brightness/100,((c>>8)&255)*brightness/100,(c&255)*brightness/100));
+        uint32_t c=walk>=0?(i==walk?0xffffff:0):canvas.pixels[i];
+        hex.setPixelColor(i,PaintCanvas::output(c,brightness));
     }
     hex.show();
 }
-void snapshot(){if(undoCount==12){memmove(history,history+1,11*sizeof(artwork));undoCount--;}memcpy(history[undoCount++],artwork,sizeof(artwork));}
 void preset(bool flower){
-    snapshot();memset(artwork,0,sizeof(artwork));
-    const int petals[]={6,8,15,21,28,30},heart[]={5,7,10,11,12,13,16,17,18,19,20,23,24,25,26,29,30,35};
-    if(flower){artwork[18]=0xffce19;for(int i:petals)artwork[i]=0xf45aab;}
-    else for(int i:heart)artwork[i]=0xfc254b;
+    canvas.beginStroke();memset(canvas.pixels,0,sizeof(canvas.pixels));
+    const int petals[]={5,7,11,12,16,17,19,20,24,25,29,31},heart[]={5,7,10,11,12,13,16,17,18,19,20,23,24,25,26,30};
+    if(flower){canvas.pixels[18]=0xffce19;for(int i:petals)canvas.pixels[i]=0xf45aab;}
+    else for(int i:heart)canvas.pixels[i]=0xfc254b;
     leds();dirty=true;
 }
 void draw(){
@@ -123,7 +123,7 @@ void draw(){
         }
     }else if(page==PAINT){
         screen.drawString("Heart    Flower    Test",120,24);
-        for(int i=0;i<37;i++){int x,y;hexPosition(i,x,y);uint32_t c=artwork[i];screen.fillCircle(x,y,10,c?screen.color888(c>>16,c>>8,c):0x2106);if(i==cursor||i==walk)screen.drawCircle(x,y,12,TFT_WHITE);}
+        for(int i=0;i<37;i++){int x,y;hexPosition(i,x,y);uint32_t c=canvas.pixels[i];screen.fillCircle(x,y,10,c?screen.color888(c>>16,c>>8,c):0x2106);if(i==cursor||i==walk)screen.drawCircle(x,y,12,TFT_WHITE);}
         screen.drawString(walk>=0?String(walk+1):"Ink "+String(color+1),120,212);
     }else if(page==GIT){
         screen.drawString(gitName,120,62);screen.drawString(gitBranch,120,88);screen.drawString(gitDest,120,115);
@@ -134,6 +134,8 @@ void draw(){
 }
 
 #include "Runtime.h"
+
+
 
 
 
